@@ -2,429 +2,942 @@
 <html lang="cs">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d2433">
 <title>Kalendář akcí</title>
+<!-- Velikost stránky pro tisk – mění ji skript podle volby v dialogu Tisk -->
+<style id="pageRule">@page{size:A3 landscape;margin:8mm}</style>
 <style>
-body{font-family:Arial;margin:20px;background:#f5f5f5}
-.btn{padding:10px 15px;margin:5px;border:none;border-radius:4px;cursor:pointer;font-weight:bold}
-.btn-add{background:#28a745;color:white}
-.btn-export{background:#007bff;color:white}
-.btn-refresh{background:#ffc107}
-.btn-print{background:#6c757d;color:white}
-.btn-import{background:#17a2b8;color:white}
-.year-selector{margin:10px 0;font-size:16px}
-.year-selector select{font-size:16px;padding:5px;border-radius:4px}
-input[type=file]{display:none}
-table{width:100%;max-width:1300px;border-collapse:collapse;background:white;margin:20px 0}
-th,td{border:1px solid #ddd;padding:8px;font-size:14px}
-th{background:#f1f1f1}
-input[type=date],select{width:100%;padding:5px}
-td[contenteditable]{min-height:20px}
-.week{text-align:center;color:#666;font-size:12px}
-.type-voda td{background:#cfe2ff!important}
-.type-hory td{background:#cfe2ff!important}
-.type-vandr td{background:#d4edda!important}
-.type-festival td{background:#fff3cd!important}
-.type-jeřmanka td{background:#e2d9f3!important}
-.type-ostatní td{background:#e9ecef!important}
-.cal-container{background:white;border:3px solid black;padding:15px;max-width:1500px}
-.cal-title{text-align:center;font-size:50px;font-weight:bold;letter-spacing:30px;margin-bottom:20px}
-.cal-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
-.cal-table th{background:black;color:white;padding:5px;border:1px solid black;text-align:center}
-.cal-table td{border:1px solid #ccc;padding:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cal-table .weekend{color:red;font-weight:bold}
-.cal-table .empty{background:#f8f8f8}
-.cal-table .has-voda{background:#cfe2ff!important}
-.cal-table .has-hory{background:#cfe2ff!important}
-.cal-table .has-vandr{background:#d4edda!important}
-.cal-table .has-festival{background:#fff3cd!important}
-.cal-table .has-jeřmanka{background:#e2d9f3!important}
-.cal-table .has-ostatní{background:#e9ecef!important}
+:root{
+  --bg:#f3f4f7;--card:#fff;--ink:#1d2433;--muted:#6b7385;--line:#e2e5eb;
+  --accent:#2563eb;--accent-ink:#fff;--danger:#dc2626;--radius:12px;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 12px rgba(16,24,40,.06);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- Horní lišta ---------- */
+.topbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;
+  padding:10px max(16px,env(safe-area-inset-left));background:rgba(255,255,255,.92);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line)}
+.topbar h1{font-size:19px;margin:0;white-space:nowrap}
+.year-nav{display:flex;align-items:center;gap:4px}
+.year-nav select{font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.save-state{font-size:13px;color:#15803d;opacity:0;transition:opacity .3s;background:none;border:0;padding:0;cursor:default}
+.save-state.show{opacity:1}
+.save-state.pending{color:var(--muted);opacity:1}
+.save-state.error{color:var(--danger);opacity:1;cursor:pointer;text-decoration:underline}
+.mode{font-size:13px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:#fff;cursor:pointer;white-space:nowrap}
+.mode.cloud{background:#e8f0fe;border-color:#c6d8fb;color:#1a56db}
+.fld{display:block;font-size:13px;color:var(--muted);margin-bottom:10px}
+.fld input{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:14px}
+.chkline{display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0 10px;cursor:pointer}
+.events tr.ro input,.events tr.ro select{cursor:not-allowed;opacity:.75}
+.actions{display:flex;gap:8px;margin-left:auto;align-items:center}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;
+  background:#fff;cursor:pointer;font-weight:600;white-space:nowrap;list-style:none}
+.btn:hover{background:#f6f7f9}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.sq{padding:6px 10px}
+summary.btn::-webkit-details-marker{display:none}
+
+.menu{position:relative}
+.menu-list{position:absolute;right:0;top:calc(100% + 6px);min-width:220px;background:#fff;border:1px solid var(--line);
+  border-radius:10px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;z-index:30}
+.menu-list button{text-align:left;background:none;border:0;padding:9px 10px;border-radius:6px;cursor:pointer}
+.menu-list button:hover{background:#f1f3f6}
+.menu-list hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.danger{color:var(--danger)}
+
+/* ---------- Karty ---------- */
+main{padding:16px;max-width:1600px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+.card h2{font-size:17px;margin:0}
+.list-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.badge{display:inline-block;min-width:24px;padding:1px 8px;border-radius:99px;background:#eef1f6;color:var(--muted);font-size:13px;text-align:center;vertical-align:middle}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filters input[type=search],.filters select{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.filters input[type=search]{width:200px}
+.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted);cursor:pointer}
+
+/* ---------- Tabulka akcí ---------- */
+.table-wrap{overflow-x:auto}
+table.events{width:100%;border-collapse:separate;border-spacing:0 4px}
+.events th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:4px 6px;font-weight:600}
+.events td{padding:4px 4px;background:var(--c);background:color-mix(in srgb,var(--c) 60%,#fff);vertical-align:middle}
+.events td:first-child{border-radius:8px 0 0 8px;box-shadow:inset 5px 0 0 var(--c);padding-left:10px}
+.events td:last-child{border-radius:0 8px 8px 0}
+.events input,.events select{width:100%;padding:6px 7px;border:1px solid transparent;border-radius:6px;background:transparent}
+.events input:hover,.events select:hover{border-color:rgba(0,0,0,.12);background:rgba(255,255,255,.6)}
+.events input:focus,.events select:focus{border-color:var(--accent);background:#fff;outline:none}
+.events input[type=date]{min-width:130px}
+.events .f-title{font-weight:600}
+.week{text-align:center;color:var(--muted);font-size:12px;width:44px}
+.row-actions{white-space:nowrap;text-align:right;width:1%}
+.icon{border:0;background:transparent;cursor:pointer;padding:6px 7px;border-radius:6px;font-size:15px;line-height:1}
+.icon:hover{background:rgba(255,255,255,.75)}
+tr.flash td{animation:flash 1.2s ease}
+@keyframes flash{0%{background:#fde68a}100%{}}
+.empty-state{color:var(--muted);text-align:center;padding:24px 8px;margin:0}
+
+/* ---------- Roční kalendář ---------- */
+.cal-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:10px}
+.cal-kicker{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
+.cal-title{font-size:40px;font-weight:800;letter-spacing:.35em;line-height:1}
+.legend{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:13px;background:var(--c);border:1px solid rgba(0,0,0,.08)}
+.chip b{font-weight:700}
+.chip.holi{background:#fff;color:#b91c1c}
+.cal-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cal-table{width:100%;min-width:1100px;border-collapse:collapse;table-layout:fixed;font-size:12px}
+.cal-table th{background:#1d2433;color:#fff;padding:6px 2px;border:1px solid #1d2433;font-weight:700;text-align:center}
+.cal-table td{border:1px solid #d5d9e0;padding:0;height:28px;overflow:hidden;cursor:pointer}
+.cal-table td.empty{background:#eceef2;cursor:default}
+.cal-table td.weekend:not(.has){background:#f7f7f9}
+.cal-table td:not(.empty):hover{box-shadow:inset 0 0 0 2px var(--accent)}
+.cell{display:flex;align-items:center;gap:4px;height:100%;padding:0 4px;white-space:nowrap;overflow:hidden}
+.cell .d{flex:0 0 auto;min-width:3.1em;color:#444}
+.cell .t{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.weekend .d{color:#c00;font-weight:700}
+.holiday .d{color:#c00;font-weight:700;text-decoration:underline dotted}
+.cal-table td.today{box-shadow:inset 0 0 0 2px #111}
+.hint{font-size:13px;color:var(--muted);margin:10px 0 0}
+
+/* ---------- Dialog, toast ---------- */
+dialog{border:0;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.25);padding:20px;max-width:420px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(15,23,42,.45)}
+dialog h3{margin:0 0 12px}
+fieldset{border:1px solid var(--line);border-radius:10px;margin:0 0 12px;padding:10px 12px}
+legend{font-size:13px;color:var(--muted);padding:0 4px}
+fieldset label{display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer}
+.note{font-size:13px;color:var(--muted);margin:0 0 14px}
+.dlg-actions{display:flex;justify-content:flex-end;gap:8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,150%);opacity:0;visibility:hidden;background:#1d2433;color:#fff;padding:10px 14px;
+  border-radius:10px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow);transition:transform .25s;z-index:50;max-width:calc(100% - 32px)}
+.toast.show{transform:translate(-50%,0);opacity:1;visibility:visible}
+.toast{transition:transform .25s,opacity .25s,visibility .25s}
+.toast button{background:none;border:0;color:#93c5fd;font-weight:700;cursor:pointer;padding:0}
+
+.print-only{display:none}
+
+/* ---------- Mobil: řádky jako karty ---------- */
+@media (max-width:760px){
+  .topbar h1{font-size:17px}
+  .actions{margin-left:0;width:100%}
+  .actions .btn{flex:1;justify-content:center}
+  main{padding:10px}
+  .filters input[type=search]{width:100%}
+  .filters{width:100%}
+  table.events thead{display:none}
+  table.events,table.events tbody{display:block}
+  table.events tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;padding:10px;margin-bottom:10px;border-radius:10px;
+    background:var(--c);background:color-mix(in srgb,var(--c) 60%,#fff);box-shadow:inset 5px 0 0 var(--c)}
+  .events td,.events td:first-child,.events td:last-child{display:block;background:none;box-shadow:none;padding:0;border-radius:0}
+  .events td.week{display:none}
+  .events input[type=date]{min-width:0}
+  .events input,.events select{min-width:0;max-width:100%}
+  .events td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);padding-left:8px}
+  .c-title,.c-desc,.row-actions{grid-column:1/-1}
+  .row-actions{text-align:right}
+  .cal-title{font-size:30px}
+}
+
+/* ---------- TISK ---------- */
+body.f-A3{--ph:7.6mm;--pfs:8pt;--pts:24pt}
+body.f-A4{--ph:5.2mm;--pfs:6pt;--pts:15pt}
 @media print{
-body{background:white;margin:0}
-.btn,.year-selector{display:none!important}
-h1,h2{font-size:18px;margin:5px 0}
-h2{page-break-before:always}
-#events{page-break-after:always}
-.cal-container{border:2px solid black;padding:10px;page-break-inside:avoid}
-.cal-title{font-size:35px;letter-spacing:20px}
-@page{size:A3 landscape;margin:10mm}
+  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  body{background:#fff;margin:0;font-size:9pt}
+  .no-print,.topbar,dialog,.toast{display:none!important}
+  .print-only{display:block}
+  main{display:block;padding:0;max-width:none}
+  .card{box-shadow:none;border-radius:0;padding:0;margin:0}
+  body.p-cal #printList{display:none}
+  body.p-list #calSection{display:none}
+  body.p-both #calSection{break-before:page}
+  .cal-section{break-inside:avoid}
+  .cal-head{margin-bottom:2mm}
+  .cal-title{font-size:var(--pts)}
+  .cal-kicker{font-size:calc(var(--pfs) + 1pt)}
+  .chip{font-size:var(--pfs);padding:0 2mm}
+  .cal-scroll{overflow:visible}
+  .cal-table{min-width:0;font-size:var(--pfs)}
+  .cal-table th{padding:1mm 0}
+  .cal-table td{height:var(--ph);border-color:#999}
+  .cal-table td.today{box-shadow:none}
+  .cell{padding:0 1mm;gap:1mm}
+
+  .pl-title{font-size:16pt;margin:0 0 4mm}
+  table.pl{width:100%;border-collapse:collapse;font-size:9pt}
+  .pl th{background:#1d2433;color:#fff;text-align:left;padding:1.5mm 2mm}
+  .pl td{border-bottom:1px solid #bbb;padding:1.5mm 2mm;vertical-align:top}
+  .pl tr{break-inside:avoid}
+  .pl td:first-child{white-space:nowrap}
 }
 </style>
 </head>
-<body>
-<h1>Plánovač akcí</h1>
-<div class="year-selector">
-<label>Rok kalendáře: </label>
-<select id="yearSelect" onchange="changeYear()"></select>
-</div>
-<div>
-<button class="btn btn-add" onclick="addRow()">+ Přidat akci</button>
-<button class="btn btn-import" onclick="document.getElementById('fileInput').click()">📥 Import ICS</button>
-<button class="btn btn-export" onclick="exportAll()">📅 Export ICS</button>
-<button class="btn btn-refresh" onclick="refresh()">🔄 Aktualizovat</button>
-<button class="btn btn-print" onclick="window.print()">🖨️ Tisk (A3)</button>
-<button class="btn" style="background:#17a2b8;color:white" onclick="sortEvents()">↕️ Seřadit</button>
-<button class="btn" style="background:#dc3545;color:white" onclick="deleteAll()">🗑️ Smazat vše</button>
-<input type="file" id="fileInput" accept=".ics,.vcs" onchange="importICS(this)">
-</div>
-<table id="events">
-<thead><tr>
-<th style="width:110px">Od</th><th style="width:45px">Týd.</th><th style="width:110px">Do</th><th style="width:45px">Týd.</th>
-<th>Název akce</th><th style="width:100px">Typ</th><th>Popis</th><th style="width:80px">ICS</th><th style="width:70px">Smazat</th>
-</tr></thead>
-<tbody id="tb"></tbody>
-</table>
-<h2 id="calTitle">Roční informativní kalendář <span id="yearDisplay">2026</span></h2>
-<div class="cal-container">
-<div class="cal-title" id="yearTitle">2 0 2 6</div>
-<table class="cal-table"><thead><tr>
-<th>Leden</th><th>Únor</th><th>Březen</th><th>Duben</th><th>Květen</th><th>Červen</th>
-<th>Červenec</th><th>Srpen</th><th>Září</th><th>Říjen</th><th>Listopad</th><th>Prosinec</th>
-</tr></thead><tbody id="cb"></tbody></table>
-</div>
+<body class="p-both f-A3">
+
+<header class="topbar">
+  <h1>Plánovač akcí</h1>
+  <div class="year-nav">
+    <button class="btn sq" id="prevYear" aria-label="Předchozí rok">‹</button>
+    <select id="yearSelect" aria-label="Rok kalendáře"></select>
+    <button class="btn sq" id="nextYear" aria-label="Další rok">›</button>
+  </div>
+  <button id="modeBtn" class="mode" title="Kde se akce ukládají">💾 Jen v prohlížeči</button>
+  <button id="saveState" class="save-state" type="button">Uloženo ✓</button>
+  <div class="actions">
+    <button class="btn primary" id="addBtn">＋ Přidat akci</button>
+    <button class="btn" id="printBtn">🖨️ Tisk</button>
+    <details class="menu" id="dataMenu">
+      <summary class="btn">Data ▾</summary>
+      <div class="menu-list">
+        <button data-act="cloud">☁️ Google Kalendář…</button>
+        <button data-act="reload" id="reloadItem" hidden>🔄 Načíst znovu z Google</button>
+        <hr>
+        <button data-act="importIcs">📥 Import ICS</button>
+        <button data-act="exportIcs">📅 Export ICS (zobrazené akce)</button>
+        <hr>
+        <button data-act="exportJson">💾 Záloha všech dat (JSON)</button>
+        <button data-act="importJson">♻️ Obnovit ze zálohy</button>
+        <hr>
+        <button data-act="deleteAll" class="danger">🗑️ Smazat vše</button>
+      </div>
+    </details>
+  </div>
+</header>
+<input type="file" id="icsInput" accept=".ics,.vcs,text/calendar" hidden>
+<input type="file" id="jsonInput" accept=".json,application/json" hidden>
+
+<main>
+  <section class="card no-print" id="listCard">
+    <div class="list-head">
+      <h2>Akce <span id="count" class="badge"></span></h2>
+      <div class="filters">
+        <input type="search" id="search" placeholder="Hledat v názvu a popisu…" aria-label="Hledat">
+        <select id="typeFilter" aria-label="Filtr typu"><option value="">Všechny typy</option></select>
+        <label class="chk" id="yearOnlyBox"><input type="checkbox" id="yearOnly" checked> jen rok <span id="yearOnlyLbl"></span></label>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="events">
+        <thead><tr>
+          <th>Od</th><th class="week">Týd.</th><th>Do</th><th class="week">Týd.</th>
+          <th>Název akce</th><th style="width:130px">Typ</th><th>Popis</th><th></th>
+        </tr></thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+    <p id="empty" class="empty-state" hidden></p>
+  </section>
+
+  <!-- Tisková verze seznamu (na obrazovce skrytá) -->
+  <section id="printList" class="print-only"></section>
+
+  <section class="card cal-section" id="calSection">
+    <div class="cal-head">
+      <div>
+        <div class="cal-kicker">Roční informativní kalendář</div>
+        <div class="cal-title" id="yearTitle"></div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="cal-scroll">
+      <table class="cal-table">
+        <thead><tr id="calHead"></tr></thead>
+        <tbody id="cb"></tbody>
+      </table>
+    </div>
+    <p class="hint no-print">Tip: klepnutím na prázdný den přidáte akci s tímto datem, klepnutím na obsazený den na ni přeskočíte.</p>
+  </section>
+</main>
+
+<dialog id="printDlg">
+  <form method="dialog">
+    <h3>Tisk</h3>
+    <fieldset>
+      <legend>Co tisknout</legend>
+      <label><input type="radio" name="what" value="both" checked> Seznam akcí + roční kalendář</label>
+      <label><input type="radio" name="what" value="cal"> Jen roční kalendář</label>
+      <label><input type="radio" name="what" value="list"> Jen seznam akcí</label>
+    </fieldset>
+    <fieldset>
+      <legend>Formát papíru</legend>
+      <label><input type="radio" name="fmt" value="A3" checked> A3 na šířku</label>
+      <label><input type="radio" name="fmt" value="A4"> A4 na šířku</label>
+    </fieldset>
+    <p class="note">Kalendář se vejde na jednu stránku. Seznam akcí se tiskne podle aktuálního filtru. V tiskovém dialogu prohlížeče ponechte měřítko „Výchozí“ (100&nbsp;%).</p>
+    <div class="dlg-actions">
+      <button class="btn" value="cancel">Zrušit</button>
+      <button class="btn primary" value="ok">Tisknout</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="cloudDlg">
+  <form method="dialog">
+    <h3>☁️ Google Kalendář</h3>
+    <p class="note">Akce se ukládají do vašeho soukromého Google Kalendáře přes Apps Script. Adresa a klíč zůstávají jen v tomto prohlížeči – na GitHubu nic není.</p>
+    <label class="fld">Adresa webové aplikace (končí /exec)
+      <input type="url" id="cUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></label>
+    <label class="fld">Klíč
+      <input type="password" id="cKey" autocomplete="off" spellcheck="false"></label>
+    <label class="chkline" id="cMigrateRow"><input type="checkbox" id="cMigrate"> Nahrát do kalendáře i <b id="cMigrateN"></b> akcí uložených v tomto prohlížeči</label>
+    <p id="cMsg" class="note" role="status"></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn danger" id="cOff">Odpojit</button>
+      <span style="flex:1"></span>
+      <button class="btn" value="cancel">Zavřít</button>
+      <button type="button" class="btn primary" id="cSave">Ověřit a připojit</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
 <script>
-let YEAR=2026;
-const DN=["Ne","Po","Út","St","Čt","Pá","So"];
+'use strict';
+/* ================= Konfigurace ================= */
+const TYPES=[
+  {label:'Voda',     color:'#cfe2ff'},
+  {label:'Hory',     color:'#ffdcbf'},
+  {label:'Vandr',    color:'#d4edda'},
+  {label:'Festival', color:'#fff3cd'},
+  {label:'Jeřmanka', color:'#e2d9f3'},
+  {label:'Ostatní',  color:'#e3e6ea'}
+];
+const DEFAULT_TYPE='Voda';
+const DN=['Ne','Po','Út','St','Čt','Pá','So'];
+const MONTHS=['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'];
+const KEY='kalendarAkce', KEY_YEAR='kalendarRok', KEY_PRINT='kalendarTisk', KEY_CLOUD='kalendarCloud';
 
-function wk(d){
-const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
-t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
-const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));
-return Math.ceil((((t-y)/86400000)+1)/7);
-}
-
-function saveData(){
-const rows=[];
-document.querySelectorAll('#tb tr').forEach(r=>{
-const c=r.querySelectorAll('td');
-rows.push({
-start:c[0].querySelector('input').value,
-end:c[2].querySelector('input').value,
-title:c[4].textContent.trim(),
-type:c[5].querySelector('select').value,
-desc:c[6].textContent.trim()
-});
-});
-localStorage.setItem('kalendarAkce',JSON.stringify(rows));
-localStorage.setItem('kalendarRok',YEAR);
-}
-
-function loadData(){
-const saved=localStorage.getItem('kalendarAkce');
-const savedYear=localStorage.getItem('kalendarRok');
-if(savedYear)YEAR=parseInt(savedYear);
-if(!saved)return false;
-const rows=JSON.parse(saved);
-if(!rows.length)return false;
-rows.sort((a,b)=>{
-if(a.start===b.start)return 0;
-return a.start<b.start?-1:1;
-});
-const t=document.getElementById('tb');
-t.innerHTML='';
-rows.forEach(r=>{
-const tr=document.createElement('tr');
-tr.className='type-'+r.type.toLowerCase();
-tr.innerHTML=`<td><input type="date" value="${r.start}"></td><td class="week">-</td><td><input type="date" value="${r.end}"></td><td class="week">-</td><td contenteditable="true">${r.title}</td><td><select><option value="Voda"${r.type==='Voda'?' selected':''}>Voda</option><option value="Hory"${r.type==='Hory'?' selected':''}>Hory</option><option value="Vandr"${r.type==='Vandr'?' selected':''}>Vandr</option><option value="Festival"${r.type==='Festival'?' selected':''}>Festival</option><option value="Jeřmanka"${r.type==='Jeřmanka'?' selected':''}>Jeřmanka</option><option value="Ostatní"${r.type==='Ostatní'?' selected':''}>Ostatní</option></select></td><td contenteditable="true">${r.desc}</td><td><button class="dlb">ICS</button></td><td><button class="del" style="background:#dc3545;color:white;border:none;padding:5px 8px;border-radius:3px;cursor:pointer">🗑️</button></td>`;
-t.appendChild(tr);
-});
-return true;
-}
-
-function importICS(input){
-const file=input.files[0];
-if(!file)return;
-const reader=new FileReader();
-reader.onload=function(e){
-const content=e.target.result;
-const lines=content.split(/\r\n|\n/);
+/* ================= Stav ================= */
 let events=[];
-let currentEvent=null;
-lines.forEach(line=>{
-if(line.startsWith('BEGIN:VEVENT'))currentEvent={};
-else if(line.startsWith('DTSTART')){
-const match=line.match(/(\d{8})/);
-if(match){
-const d=match[1];
-currentEvent.start=`${d.substr(0,4)}-${d.substr(4,2)}-${d.substr(6,2)}`;
+let cloud=null;               /* {url,key} = režim Google Kalendář; null = jen v prohlížeči */
+let YEAR=new Date().getFullYear();
+let printOpts={what:'both',fmt:'A3'};
+
+/* ================= Pomocné funkce ================= */
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+/* Datum 'YYYY-MM-DD' vždy v místním čase (new Date('2026-05-10') by bylo UTC) */
+const parse=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3]):null};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const newId=()=>cloud?'tmp_'+uid():uid();   /* tmp_ = zatím neuloženo v Google */
+const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const todayIso=()=>iso(new Date());
+const color=t=>(TYPES.find(x=>x.label===t)||TYPES[TYPES.length-1]).color;
+function normType(t){const f=TYPES.find(x=>fold(x.label)===fold(String(t||'').trim()));return f?f.label:null}
+function wk(d){ /* ISO 8601 číslo týdne */
+  const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+  t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
+  const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));
+  return Math.ceil((((t-y)/86400000)+1)/7);
 }
+const fmtCz=s=>{const d=parse(s);return d?`${DN[d.getDay()].toLowerCase()} ${d.getDate()}. ${d.getMonth()+1}.`:''};
+const days=ev=>Math.round((parse(ev.end)-parse(ev.start))/86400000)+1;
+const inYear=(ev,y=YEAR)=>ev.start<=`${y}-12-31`&&ev.end>=`${y}-01-01`;
+
+function clean(r){
+  const s=parse(r.start)?r.start:todayIso();
+  let e=parse(r.end)?r.end:s; if(e<s)e=s;
+  return {id:String(r.id||uid()),start:s,end:e,title:String(r.title??'').trim(),
+          type:normType(r.type)||'Ostatní',desc:String(r.desc??'').replace(/\s*\n+\s*/g,' · ').trim()};
 }
-else if(line.startsWith('DTEND')){
-const match=line.match(/(\d{8})/);
-if(match){
-const d=match[1];
-const dt=new Date(`${d.substr(0,4)}-${d.substr(4,2)}-${d.substr(6,2)}`);
-dt.setDate(dt.getDate()-1);
-currentEvent.end=`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+function sortEvents(){events.sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end)||a.title.localeCompare(b.title,'cs'))}
+
+/* České státní svátky (vč. Velikonoc) */
+function easter(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+  h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+  mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;
+  return new Date(y,mo-1,da);
 }
-}
-else if(line.startsWith('SUMMARY:')){
-const summary=line.substring(8);
-const typeMatch=summary.match(/\[(.*?)\]/);
-if(typeMatch){
-currentEvent.type=typeMatch[1].charAt(0).toUpperCase()+typeMatch[1].slice(1).toLowerCase();
-currentEvent.title=summary.replace(/\[.*?\]\s*/,'').trim();
-}else{
-currentEvent.title=summary.trim();
-currentEvent.type='Ostatní';
-}
-}
-else if(line.startsWith('DESCRIPTION:'))currentEvent.desc=line.substring(12).trim();
-else if(line.startsWith('END:VEVENT')){
-if(currentEvent.start)events.push(currentEvent);
-currentEvent=null;
-}
-});
-if(events.length){
-events.forEach(ev=>{
-const tbody=document.getElementById('tb');
-const tr=document.createElement('tr');
-tr.className='type-'+(ev.type||'Ostatní').toLowerCase();
-tr.innerHTML=`<td><input type="date" value="${ev.start}"></td><td class="week">-</td><td><input type="date" value="${ev.end||ev.start}"></td><td class="week">-</td><td contenteditable="true">${ev.title||'Importovaná akce'}</td><td><select><option value="Voda"${ev.type==='Voda'?' selected':''}>Voda</option><option value="Hory"${ev.type==='Hory'?' selected':''}>Hory</option><option value="Vandr"${ev.type==='Vandr'?' selected':''}>Vandr</option><option value="Festival"${ev.type==='Festival'?' selected':''}>Festival</option><option value="Jeřmanka"${ev.type==='Jeřmanka'?' selected':''}>Jeřmanka</option><option value="Ostatní"${ev.type==='Ostatní'?' selected':''}>Ostatní</option></select></td><td contenteditable="true">${ev.desc||''}</td><td><button class="dlb">ICS</button></td><td><button class="del" style="background:#dc3545;color:white;border:none;padding:5px 8px;border-radius:3px;cursor:pointer">🗑️</button></td>`;
-tbody.appendChild(tr);
-});
-bi();
-saveData();
-sortEvents();
-refresh();
-alert(`Importováno ${events.length} akcí`);
-}else{
-alert('V souboru nebyly nalezeny žádné platné akce');
-}
-};
-reader.readAsText(file);
-input.value='';
-}
-function uw(){
-document.querySelectorAll('#tb tr').forEach(r=>{
-const c=r.querySelectorAll('td');
-if(c[0]?.querySelector('input')?.value)c[1].textContent=wk(new Date(c[0].querySelector('input').value));
-if(c[2]?.querySelector('input')?.value)c[3].textContent=wk(new Date(c[2].querySelector('input').value));
-});
-saveData();
-sortEvents();
+function holidays(y){
+  const H={'01-01':'Nový rok, Den obnovy samostatného českého státu','05-01':'Svátek práce','05-08':'Den vítězství',
+    '07-05':'Den slovanských věrozvěstů Cyrila a Metoděje','07-06':'Den upálení mistra Jana Husa',
+    '09-28':'Den české státnosti','10-28':'Den vzniku samostatného československého státu',
+    '11-17':'Den boje za svobodu a demokracii','12-24':'Štědrý den','12-25':'1. svátek vánoční','12-26':'2. svátek vánoční'};
+  const map=new Map(Object.entries(H).map(([k,v])=>[`${y}-${k}`,v]));
+  const e=easter(y);
+  map.set(iso(addDays(e,-2)),'Velký pátek');
+  map.set(iso(addDays(e,1)),'Velikonoční pondělí');
+  return map;
 }
 
-function bi(){
-document.querySelectorAll('#tb select').forEach(s=>{
-s.onchange=function(){this.closest('tr').className='type-'+this.value.toLowerCase();saveData()};
-});
-document.querySelectorAll('#tb input[type="date"]').forEach(i=>{i.onchange=uw});
-document.querySelectorAll('#tb td[contenteditable]').forEach(td=>{
-td.addEventListener('blur',saveData);
-td.addEventListener('keyup',saveData);
-});
-document.querySelectorAll('.dlb').forEach(b=>{b.onclick=function(){dl(this)}});
-document.querySelectorAll('.del').forEach(b=>{b.onclick=function(){deleteRow(this)}});
-uw();
+/* ================= Ukládání ================= */
+function load(){
+  try{
+    const y=parseInt(localStorage.getItem(KEY_YEAR),10); if(y>1900&&y<3000)YEAR=y;
+    const p=JSON.parse(localStorage.getItem(KEY_PRINT)||'null'); if(p&&p.what&&p.fmt)printOpts=p;
+    const c=JSON.parse(localStorage.getItem(KEY_CLOUD)||'null'); if(c&&c.url&&c.key){cloud=c;events=[];return}
+    const raw=localStorage.getItem(KEY);
+    if(raw===null){events=sample();return}
+    const arr=JSON.parse(raw);
+    events=Array.isArray(arr)?arr.filter(r=>r&&r.start).map(clean):[];
+  }catch(e){events=events.length?events:sample()}
+  sortEvents();
+}
+function sample(){
+  return [
+    {id:uid(),start:`${YEAR}-01-15`,end:`${YEAR}-01-15`,title:'Jarní pobyt u vody',type:'Voda',desc:'Tradiční setkání'},
+    {id:uid(),start:`${YEAR}-05-10`,end:`${YEAR}-05-12`,title:'Jarní vandr',type:'Vandr',desc:'Třídenní výlet'}
+  ];
+}
+function readLocal(){try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a.filter(r=>r&&r.start).map(clean):[]}catch(e){return[]}}
+function saveYear(){try{localStorage.setItem(KEY_YEAR,String(YEAR))}catch(e){}}
+function saveLocal(){
+  saveYear();
+  try{localStorage.setItem(KEY,JSON.stringify(events));setStatus('Uloženo ✓','ok')}
+  catch(e){toast('⚠️ Data se nepodařilo uložit v prohlížeči – stáhněte si zálohu.')}
+}
+let statusT;
+function setStatus(text,kind){
+  const s=$('#saveState');s.textContent=text;
+  s.className='save-state show'+(kind&&kind!=='ok'?' '+kind:'');
+  clearTimeout(statusT);
+  if(kind==='ok')statusT=setTimeout(()=>s.classList.remove('show'),cloud?4000:1400);
+}
+function commit(){sortEvents();renderAll()}
+
+/* ================= Ukládání změn (prohlížeč / Google Kalendář) ================= */
+const strip=ev=>({id:ev.id,start:ev.start,end:ev.end,title:ev.title,type:ev.type,desc:ev.desc});
+let saveT, chain=Promise.resolve(), inflight=0, lastLoad=0;
+const timers=new Map(), failed=new Set();
+
+async function api(action,payload={},cfg=cloud){
+  const ctrl=new AbortController(), to=setTimeout(()=>ctrl.abort(),150000);
+  let r;
+  try{
+    r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},   /* text/plain = bez CORS preflight */
+      body:JSON.stringify({action,key:cfg.key,...payload}),signal:ctrl.signal});
+  }catch(e){throw new Error(e.name==='AbortError'?'Vypršel čas spojení':'Bez spojení se serverem')}
+  finally{clearTimeout(to)}
+  let j;try{j=await r.json()}catch(e){throw new Error('Neplatná odpověď – zkontrolujte adresu /exec a nasazení')}
+  if(!j.ok)throw new Error(j.error==='auth'?'Neplatný klíč':j.error||'Chyba serveru');
+  return j;
+}
+function enqueue(fn){
+  inflight++;setStatus('Ukládám…','pending');
+  chain=chain.then(fn).catch(err=>{toast('⚠️ Neuloženo: '+err.message)}).finally(()=>{
+    inflight--;
+    if(!inflight&&!timers.size)failed.size?setStatus(`⚠️ ${failed.size} neuloženo – zkusit znovu`,'error'):setStatus('Uloženo v Google Kalendáři ✓','ok');
+  });
+  return chain;
+}
+function applyServer(ev,s){
+  const old=ev.id;ev.id=s.id;ev.ro=!!s.ro;failed.delete(ev);
+  if(old!==s.id)document.querySelectorAll('#tb tr').forEach(r=>{if(r.dataset.id===old)r.dataset.id=s.id});
+}
+/* jedna akce se změnila */
+function touch(ev,delay=800){
+  if(!cloud){clearTimeout(saveT);saveT=setTimeout(saveLocal,300);return}
+  clearTimeout(timers.get(ev));setStatus('Neuloženo…','pending');
+  timers.set(ev,setTimeout(()=>{timers.delete(ev);pushOne(ev)},delay));
+}
+function pushOne(ev){
+  return enqueue(async()=>{
+    if(ev._deleted)return;
+    try{applyServer(ev,(await api('upsert',{event:strip(ev)})).event)}catch(e){failed.add(ev);throw e}
+  });
+}
+/* víc akcí najednou (import, obnova, vrácení smazání) */
+function persistMany(list){
+  if(!cloud){saveLocal();return}
+  list=list.filter(e=>!e._deleted);
+  for(let i=0;i<list.length;i+=20){
+    const part=list.slice(i,i+20);
+    enqueue(async()=>{
+      try{const r=await api('bulk',{events:part.map(strip)});r.events.forEach((s,j)=>applyServer(part[j],s))}
+      catch(e){part.forEach(x=>failed.add(x));throw e}
+    });
+  }
+}
+function drop(list){
+  list.forEach(ev=>{ev._deleted=true;clearTimeout(timers.get(ev));timers.delete(ev);failed.delete(ev)});
+  if(!cloud){saveLocal();return}
+  enqueue(async()=>{const ids=list.map(e=>e.id).filter(id=>!id.startsWith('tmp_'));if(ids.length)await api('delete',{ids})});
+}
+async function flush(){
+  for(const [ev,t] of [...timers]){clearTimeout(t);timers.delete(ev);pushOne(ev)}
+  await chain;
+}
+async function reloadCloud(quiet){
+  if(!cloud)return;
+  await flush();
+  setStatus('Načítám z Google Kalendáře…','pending');
+  try{
+    const r=await api('list',{year:YEAR});
+    events=r.events.map(e=>Object.assign(clean(e),{ro:!!e.ro}));
+    failed.clear();lastLoad=Date.now();
+    commit();setStatus('Google Kalendář ✓','ok');
+  }catch(e){setStatus('⚠️ '+e.message,'error');if(!quiet)toast('Kalendář se nepodařilo načíst: '+e.message)}
+}
+function updateMode(){
+  const b=$('#modeBtn');
+  b.textContent=cloud?'☁️ Google Kalendář':'💾 Jen v prohlížeči';
+  b.classList.toggle('cloud',!!cloud);
+  $('#reloadItem').hidden=!cloud;
+  $('#yearOnlyBox').hidden=!!cloud;
+  if(cloud)$('#yearOnly').checked=true;
 }
 
-function sortEvents(){
-const rows=[];
-document.querySelectorAll('#tb tr').forEach(r=>{
-const c=r.querySelectorAll('td');
-rows.push({
-start:c[0].querySelector('input').value,
-end:c[2].querySelector('input').value,
-title:c[4].textContent.trim(),
-type:c[5].querySelector('select').value,
-desc:c[6].textContent.trim(),
-row:r
+/* ================= Vykreslení: seznam ================= */
+function visible(){
+  const q=fold($('#search').value.trim()), t=$('#typeFilter').value, yo=$('#yearOnly').checked;
+  return events.filter(ev=>(!yo||inYear(ev))&&(!t||ev.type===t)&&(!q||fold(ev.title+' '+ev.desc).includes(q)));
+}
+const ROW_HTML=`<td data-l="Od"><input type="date" class="f-start" aria-label="Začátek" required></td>
+<td class="week w-start"></td>
+<td data-l="Do"><input type="date" class="f-end" aria-label="Konec" required></td>
+<td class="week w-end"></td>
+<td data-l="Název akce" class="c-title"><input type="text" class="f-title" placeholder="Název akce" aria-label="Název akce"></td>
+<td data-l="Typ"><select class="f-type" aria-label="Typ">${TYPES.map(t=>`<option>${t.label}</option>`).join('')}</select></td>
+<td data-l="Popis" class="c-desc"><input type="text" class="f-desc" placeholder="Popis" aria-label="Popis"></td>
+<td class="row-actions"><button class="icon f-ics" title="Stáhnout do kalendáře (ICS)" aria-label="Stáhnout ICS">📅</button><button class="icon f-dup" title="Duplikovat" aria-label="Duplikovat">⧉</button><button class="icon f-del" title="Smazat" aria-label="Smazat">🗑️</button></td>`;
+
+function rowEl(ev){
+  const tr=document.createElement('tr');
+  tr.dataset.id=ev.id;
+  tr.innerHTML=ROW_HTML;               /* šablona je statická – uživatelská data se vkládají jen přes .value */
+  fillRow(tr,ev);
+  return tr;
+}
+function fillRow(tr,ev){
+  tr.style.setProperty('--c',color(ev.type));
+  tr.querySelector('.f-start').value=ev.start;
+  tr.querySelector('.f-end').value=ev.end;
+  tr.querySelector('.f-end').min=ev.start;
+  tr.querySelector('.f-title').value=ev.title;
+  tr.querySelector('.f-type').value=ev.type;
+  tr.querySelector('.f-desc').value=ev.desc;
+  tr.querySelector('.w-start').textContent=wk(parse(ev.start));
+  tr.querySelector('.w-end').textContent=wk(parse(ev.end));
+  tr.classList.toggle('ro',!!ev.ro);
+  tr.querySelectorAll('input,select,.f-del').forEach(el=>el.disabled=!!ev.ro);
+  tr.title=ev.ro?'Opakovaná nebo časovaná akce – upravte ji přímo v Google Kalendáři.':'';
+}
+function renderList(){
+  const tb=$('#tb'), list=visible();
+  tb.textContent='';
+  const frag=document.createDocumentFragment();
+  list.forEach(ev=>frag.appendChild(rowEl(ev)));
+  tb.appendChild(frag);
+  $('#count').textContent=list.length===events.length?list.length:`${list.length} / ${events.length}`;
+  const em=$('#empty');
+  em.hidden=list.length>0;
+  em.textContent=events.length?'Žádná akce neodpovídá filtru.':'Zatím žádné akce. Přidejte první tlačítkem „＋ Přidat akci“ nebo klepněte na den v kalendáři.';
+}
+
+/* ================= Vykreslení: roční kalendář ================= */
+function renderCalendar(){
+  $('#yearTitle').textContent=YEAR;
+  const y0=`${YEAR}-01-01`, y1=`${YEAR}-12-31`, byDay=new Map();
+  for(const ev of events){
+    if(!inYear(ev))continue;
+    let d=parse(ev.start<y0?y0:ev.start); const end=ev.end>y1?y1:ev.end;
+    for(let ds=iso(d),n=0; ds<=end && n<400; d=addDays(d,1),ds=iso(d),n++){
+      if(!byDay.has(ds))byDay.set(ds,[]);
+      byDay.get(ds).push(ev);
+    }
+  }
+  const hol=holidays(YEAR), today=todayIso(), tb=$('#cb'), frag=document.createDocumentFragment();
+  for(let day=1;day<=31;day++){
+    const tr=document.createElement('tr');
+    for(let m=0;m<12;m++){
+      const td=document.createElement('td'), dt=new Date(YEAR,m,day);
+      if(dt.getMonth()!==m){td.className='empty';tr.appendChild(td);continue}
+      const ds=iso(dt), dw=dt.getDay(), evs=byDay.get(ds)||[], tips=[];
+      td.dataset.date=ds;
+      if(dw===0||dw===6)td.classList.add('weekend');
+      if(hol.has(ds)){td.classList.add('holiday');tips.push('🇨🇿 '+hol.get(ds))}
+      if(ds===today)td.classList.add('today');
+      const cell=document.createElement('div');cell.className='cell';
+      const d=document.createElement('span');d.className='d';d.textContent=`${DN[dw]} ${day}`;cell.appendChild(d);
+      if(evs.length){
+        td.classList.add('has');
+        const cs=[...new Set(evs.map(e=>color(e.type)))], st=100/cs.length;
+        td.style.background=cs.length===1?cs[0]:`linear-gradient(90deg,${cs.map((c,i)=>`${c} ${i*st}% ${(i+1)*st}%`).join(',')})`;
+        /* název jen v první den akce (nebo 1. den měsíce), další dny jen barva */
+        const starts=evs.filter(e=>e.start===ds||day===1);
+        if(starts.length){
+          const t=document.createElement('span');t.className='t';
+          t.textContent=starts.map(e=>e.title||e.type).join(' · ');
+          cell.appendChild(t);
+        }
+        evs.forEach(e=>tips.push(`${e.title||'(bez názvu)'} [${e.type}] ${fmtCz(e.start)}${e.end!==e.start?' – '+fmtCz(e.end):''}`));
+      }
+      if(tips.length)td.title=tips.join('\n');
+      td.appendChild(cell);tr.appendChild(td);
+    }
+    frag.appendChild(tr);
+  }
+  tb.textContent='';tb.appendChild(frag);
+}
+function renderLegend(){
+  const lg=$('#legend');lg.textContent='';
+  const yearEvents=events.filter(e=>inYear(e));
+  TYPES.forEach(t=>{
+    const n=yearEvents.filter(e=>e.type===t.label).length;
+    const c=document.createElement('span');c.className='chip';c.style.setProperty('--c',t.color);
+    c.innerHTML=`${t.label} <b></b>`;c.querySelector('b').textContent=n;
+    lg.appendChild(c);
+  });
+  const h=document.createElement('span');h.className='chip holi';h.textContent='podtržené = státní svátek';lg.appendChild(h);
+}
+function renderYearSelect(){
+  const sel=$('#yearSelect'), now=new Date().getFullYear();
+  const ys=events.flatMap(e=>[+e.start.slice(0,4),+e.end.slice(0,4)]);
+  const from=Math.min(now-1,YEAR,...ys), to=Math.max(now+10,YEAR,...ys);
+  sel.textContent='';
+  for(let y=from;y<=to;y++){const o=document.createElement('option');o.value=o.textContent=y;sel.appendChild(o)}
+  sel.value=YEAR;
+  $('#yearOnlyLbl').textContent=YEAR;
+}
+function renderPrintList(){
+  const box=$('#printList'), list=visible();
+  box.textContent='';
+  const h=document.createElement('h1');h.className='pl-title';h.textContent=`Přehled akcí ${$('#yearOnly').checked?YEAR:''}`.trim();
+  box.appendChild(h);
+  const tbl=document.createElement('table');tbl.className='pl';
+  tbl.innerHTML='<thead><tr><th>Termín</th><th>Týden</th><th>Dní</th><th>Název akce</th><th>Typ</th><th>Popis</th></tr></thead><tbody></tbody>';
+  const tb=tbl.querySelector('tbody');
+  list.forEach(ev=>{
+    const tr=document.createElement('tr');tr.style.background=color(ev.type);
+    const ws=wk(parse(ev.start)),we=wk(parse(ev.end));
+    [ev.start===ev.end?fmtCz(ev.start)+' '+ev.start.slice(0,4):`${fmtCz(ev.start)} – ${fmtCz(ev.end)} ${ev.end.slice(0,4)}`,
+     ws===we?ws:`${ws}–${we}`, days(ev), ev.title||'(bez názvu)', ev.type, ev.desc]
+     .forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===3)td.style.fontWeight='700';tr.appendChild(td)});
+    tb.appendChild(tr);
+  });
+  if(!list.length){const tr=document.createElement('tr');tr.innerHTML='<td colspan="6">Žádné akce.</td>';tb.appendChild(tr)}
+  box.appendChild(tbl);
+}
+function renderAll(){renderYearSelect();renderList();renderCalendar();renderLegend()}
+let calT;
+function calendarSoon(){clearTimeout(calT);calT=setTimeout(()=>{renderCalendar();renderLegend()},250)}
+
+/* ================= Úpravy v seznamu ================= */
+const findEv=el=>{const tr=el.closest('tr');return tr?events.find(e=>e.id===tr.dataset.id):null};
+let resortPending=false;
+
+$('#tb').addEventListener('input',e=>{          /* psaní názvu / popisu – bez překreslení seznamu */
+  const ev=findEv(e.target);if(!ev)return;
+  if(e.target.classList.contains('f-title'))ev.title=e.target.value;
+  else if(e.target.classList.contains('f-desc'))ev.desc=e.target.value;
+  else return;
+  touch(ev);
+  calendarSoon();
 });
+$('#tb').addEventListener('change',e=>{
+  const el=e.target, ev=findEv(el), tr=el.closest('tr');if(!ev)return;
+  if(el.classList.contains('f-type')){ev.type=el.value}
+  else if(el.classList.contains('f-start')||el.classList.contains('f-end')){
+    if(!parse(el.value)){fillRow(tr,ev);toast('Neplatné datum');return}
+    if(el.classList.contains('f-start')){
+      const len=days(ev)-1;                       /* posun začátku zachová délku akce */
+      ev.start=el.value; ev.end=iso(addDays(parse(el.value),len));
+    }else{
+      ev.end=el.value;
+      if(ev.end<ev.start){ev.end=ev.start;toast('Konec nemůže být před začátkem – upraveno.')}
+    }
+    resortPending=true;
+  }else return;
+  fillRow(tr,ev);touch(ev,300);calendarSoon();
 });
-rows.sort((a,b)=>{
-if(a.start===b.start)return 0;
-return a.start<b.start?-1:1;
+$('#tb').addEventListener('focusout',e=>{        /* přeřazení až po opuštění řádku, aby se neztratil kurzor */
+  if(!resortPending)return;
+  const row=e.target.closest('tr'), next=e.relatedTarget;
+  if(row&&next&&row.contains(next))return;
+  resortPending=false;
+  const nextRow=next&&next.closest&&next.closest('#tb tr'), nextId=nextRow&&nextRow.dataset.id;
+  const nextCls=next&&next.className&&String(next.className).split(' ').find(c=>c.startsWith('f-'));
+  const ev=findEv(e.target);
+  sortEvents();renderList();
+  if(ev&&!visible().includes(ev))toast(`Akce „${ev.title||'bez názvu'}“ je v jiném roce – zobrazíte ji přepnutím roku.`);
+  else if(ev)flash(ev.id,false);
+  if(nextId&&nextCls){const f=document.querySelector(`#tb tr[data-id="${nextId}"] .${nextCls}`);if(f)f.focus()}
 });
-const tbody=document.getElementById('tb');
-tbody.innerHTML='';
-rows.forEach(item=>{
-tbody.appendChild(item.row);
+$('#tb').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[type=text]'))e.target.blur()});
+$('#tb').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const ev=findEv(b);if(!ev)return;
+  if(b.classList.contains('f-ics'))download(`${ev.start}_${safeName(ev.title||ev.type)}.ics`,buildIcs([ev]),'text/calendar');
+  if(b.classList.contains('f-dup')){const c={...strip(ev),id:newId(),title:ev.title+' (kopie)'};events.push(c);touch(c,0);commit();flash(c.id,true)}
+  if(b.classList.contains('f-del'))removeEvents([ev.id],`Akce „${ev.title||'bez názvu'}“ smazána.`);
 });
-bi();
-saveData();
+
+function flash(id,focus){
+  const tr=document.querySelector(`#tb tr[data-id="${id}"]`);if(!tr)return;
+  tr.classList.remove('flash');void tr.offsetWidth;tr.classList.add('flash');
+  tr.scrollIntoView({block:'center',behavior:'smooth'});
+  if(focus){const t=tr.querySelector('.f-title');t.focus({preventScroll:true});t.select()}
+}
+function resetFiltersFor(ev){
+  if(!visible().includes(ev)){$('#search').value='';$('#typeFilter').value='';if(!inYear(ev))$('#yearOnly').checked=false;renderList()}
+}
+function addEvent(date){
+  const t=todayIso();
+  const d=date||(t.startsWith(String(YEAR))?t:`${YEAR}-01-01`);
+  const ev={id:newId(),start:d,end:d,title:'',type:$('#typeFilter').value||DEFAULT_TYPE,desc:''};
+  events.push(ev);touch(ev,1500);commit();resetFiltersFor(ev);flash(ev.id,true);
+}
+function removeEvents(ids,msg){
+  const removed=events.filter(e=>ids.includes(e.id));
+  events=events.filter(e=>!ids.includes(e.id));
+  drop(removed);commit();
+  toast(msg,{label:'Vrátit zpět',fn:()=>{
+    const back=removed.map(e=>({...strip(e),id:newId()}));     /* v Google vznikne znovu jako nová událost */
+    events.push(...back);persistMany(back);commit();
+  }});
 }
 
-function addRow(){
-const t=document.getElementById('tb'),r=document.createElement('tr');
-r.className='type-voda';
-r.innerHTML=`<td><input type="date" value="${YEAR}-01-01"></td><td class="week">-</td><td><input type="date" value="${YEAR}-01-01"></td><td class="week">-</td><td contenteditable="true">Nová akce</td><td><select><option value="Voda" selected>Voda</option><option value="Hory">Hory</option><option value="Vandr">Vandr</option><option value="Festival">Festival</option><option value="Jeřmanka">Jeřmanka</option><option value="Ostatní">Ostatní</option></select></td><td contenteditable="true"></td><td><button class="dlb">ICS</button></td><td><button class="del" style="background:#dc3545;color:white;border:none;padding:5px 8px;border-radius:3px;cursor:pointer">🗑️</button></td>`;
-t.appendChild(r);
-bi();
-saveData();
-}
-
-function deleteRow(btn){
-if(!confirm('Opravdu smazat tuto akci?'))return;
-btn.closest('tr').remove();
-saveData();
-refresh();
-}
-
-function deleteAll(){
-if(!confirm('Opravdu smazat VŠECHNY akce? Tato akce je nevratná!'))return;
-document.getElementById('tb').innerHTML='';
-saveData();
-refresh();
-}
-
-function dl(b){
-const r=b.closest('tr'),c=r.querySelectorAll('td');
-const s=c[0].querySelector('input').value,e=c[2].querySelector('input').value||s;
-const t=c[4].textContent.trim()||'Akce',ty=c[5].querySelector('select').value,d=c[6].textContent.trim();
-if(!s){alert('Zadejte datum');return}
-const ed=new Date(e);ed.setDate(ed.getDate()+1);
-const edf=`${ed.getFullYear()}${String(ed.getMonth()+1).padStart(2,'0')}${String(ed.getDate()).padStart(2,'0')}`;
-const ic=`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SK\r\nBEGIN:VEVENT\r\nUID:${Date.now()}@sk\r\nDTSTART;VALUE=DATE:${s.replace(/-/g,'')}\r\nDTEND;VALUE=DATE:${edf}\r\nSUMMARY:[${ty.toUpperCase()}] ${t}\r\nDESCRIPTION:${d}\r\nEND:VEVENT\r\nEND:VCALENDAR`;
-const bl=new Blob([ic],{type:'text/calendar'}),a=document.createElement('a');
-a.href=URL.createObjectURL(bl);a.download=`${s}_${ty}.ics`;a.click();
-}
-
-function exportAll(){
-const rs=document.querySelectorAll('#tb tr');
-if(!rs.length){alert('Žádné akce');return}
-let ev='',cnt=0;
-rs.forEach((r,i)=>{
-const c=r.querySelectorAll('td');
-const s=c[0].querySelector('input').value,e=c[2].querySelector('input').value||s;
-const t=c[4].textContent.trim()||'Akce',ty=c[5].querySelector('select').value,d=c[6].textContent.trim();
-if(s){
-const ed=new Date(e);ed.setDate(ed.getDate()+1);
-const edf=`${ed.getFullYear()}${String(ed.getMonth()+1).padStart(2,'0')}${String(ed.getDate()).padStart(2,'0')}`;
-ev+=`BEGIN:VEVENT\r\nUID:${Date.now()}_${i}@sk\r\nDTSTART;VALUE=DATE:${s.replace(/-/g,'')}\r\nDTEND;VALUE=DATE:${edf}\r\nSUMMARY:[${ty.toUpperCase()}] ${t}\r\nDESCRIPTION:${d}\r\nEND:VEVENT\r\n`;
-cnt++;
-}
+/* ================= Roční kalendář – klepnutí ================= */
+$('#cb').addEventListener('click',e=>{
+  const td=e.target.closest('td[data-date]');if(!td)return;
+  const ds=td.dataset.date, ev=events.find(x=>x.start<=ds&&x.end>=ds);
+  if(ev){resetFiltersFor(ev);flash(ev.id,false)}
+  else addEvent(ds);
 });
-if(!cnt){alert('Žádné akce');return}
-const ic=`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//${YEAR}\r\n${ev}END:VCALENDAR`;
-const bl=new Blob([ic],{type:'text/calendar'}),a=document.createElement('a');
-a.href=URL.createObjectURL(bl);a.download=`Akce_${YEAR}.ics`;a.click();
-alert(`Exportováno ${cnt} akcí`);
-}
-function bc(){
-const t=document.getElementById('cb');
-t.innerHTML='';
-for(let d=1;d<=31;d++){
-const r=document.createElement('tr');
-for(let m=0;m<12;m++){
-const dt=new Date(YEAR,m,d);
-if(dt.getMonth()!==m){
-const td=document.createElement('td');
-td.className='empty';
-td.innerHTML='&nbsp;';
-r.appendChild(td);
-continue;
-}
-const td=document.createElement('td');
-const dw=dt.getDay();
-const ds=`${YEAR}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-td.setAttribute('data-date',ds);
-td.textContent=`${DN[dw]} ${d}`;
-if(dw===0||dw===6)td.classList.add('weekend');
-r.appendChild(td);
-}
-t.appendChild(r);
-}
-}
 
-function refresh(){
-document.querySelectorAll('.cal-table td[data-date]').forEach(td=>{
-const cl=Array.from(td.classList).filter(c=>!c.startsWith('has-'));
-td.className=cl.join(' ');
-const dt=new Date(td.getAttribute('data-date'));
-const dw=dt.getDay(),d=dt.getDate();
-td.textContent=`${DN[dw]} ${d}`;
-if(dw===0||dw===6)td.classList.add('weekend');
+/* ================= ICS export / import ================= */
+const icsEsc=s=>String(s).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/([,;])/g,'\\$1');
+function icsFold(line){                         /* RFC 5545: max. 75 bajtů na řádek */
+  const enc=new TextEncoder();let out='',cur='',len=0,first=true;
+  for(const ch of line){
+    const b=enc.encode(ch).length;
+    if(len+b>(first?75:74)){out+=cur+'\r\n ';cur='';len=0;first=false}
+    cur+=ch;len+=b;
+  }
+  return out+cur;
+}
+function buildIcs(list){
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//kalskupiny//Planovac akci//CS','CALSCALE:GREGORIAN','METHOD:PUBLISH',`X-WR-CALNAME:Akce ${YEAR}`];
+  for(const ev of list){
+    L.push('BEGIN:VEVENT',`UID:${ev.id}@kalskupiny`,`DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${ev.start.replace(/-/g,'')}`,
+      `DTEND;VALUE=DATE:${iso(addDays(parse(ev.end),1)).replace(/-/g,'')}`,
+      `SUMMARY:${icsEsc(`[${ev.type.toUpperCase()}] ${ev.title||'Akce'}`)}`,
+      `CATEGORIES:${icsEsc(ev.type)}`);
+    if(ev.desc)L.push(`DESCRIPTION:${icsEsc(ev.desc)}`);
+    L.push('TRANSP:TRANSPARENT','END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  return L.map(icsFold).join('\r\n')+'\r\n';
+}
+const icsUnesc=s=>s.replace(/\\([nN,;\\])/g,(m,c)=>c==='n'||c==='N'?'\n':c);
+function icsDate(v){
+  const m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/.exec(v.trim());if(!m)return null;
+  if(m[4]===undefined)return{date:new Date(+m[1],m[2]-1,+m[3]),timed:false};
+  const d=m[7]?new Date(Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6])):new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]);
+  return{date:new Date(d.getFullYear(),d.getMonth(),d.getDate()),timed:true,midnight:!d.getHours()&&!d.getMinutes()};
+}
+function parseIcs(text){
+  const lines=text.replace(/\r\n?/g,'\n').replace(/\n[ \t]/g,'').split('\n');  /* rozbalení zalomených řádků */
+  const out=[];let cur=null;
+  for(const line of lines){
+    if(/^BEGIN:VEVENT/i.test(line)){cur={};continue}
+    if(/^END:VEVENT/i.test(line)){if(cur&&cur.start)out.push(cur);cur=null;continue}
+    if(!cur)continue;
+    const i=line.indexOf(':');if(i<0)continue;
+    const name=line.slice(0,i).split(';')[0].toUpperCase(), val=line.slice(i+1);
+    if(name==='DTSTART')cur.start=icsDate(val);
+    else if(name==='DTEND')cur.end=icsDate(val);
+    else if(name==='SUMMARY')cur.summary=icsUnesc(val);
+    else if(name==='DESCRIPTION')cur.desc=icsUnesc(val);
+    else if(name==='CATEGORIES')cur.cat=icsUnesc(val).split(',')[0];
+    else if(name==='UID')cur.uid=val.trim();
+  }
+  return out.map(r=>{
+    let start=r.start.date, end=r.end?r.end.date:start;
+    if(r.end&&(!r.end.timed||r.end.midnight)&&end>start)end=addDays(end,-1);  /* DTEND je v ICS exkluzivní */
+    if(end<start)end=start;
+    let title=(r.summary||'').trim(), type=null;
+    const tm=/^\[(.*?)\]\s*/.exec(title);
+    if(tm&&normType(tm[1])){type=normType(tm[1]);title=title.slice(tm[0].length)}
+    if(!type&&r.cat)type=normType(r.cat);
+    return clean({id:r.uid?r.uid.replace(/@kalskupiny$/,''):uid(),start:iso(start),end:iso(end),
+      title:title||'Importovaná akce',type:type||'Ostatní',desc:r.desc||''});
+  });
+}
+function mergeEvents(incoming){
+  let added=0,updated=0,skipped=0;const changed=[];
+  const sig=e=>[e.start,e.end,fold(e.title),e.type].join('|');
+  for(const ev of incoming){
+    const byId=events.findIndex(e=>e.id===ev.id);
+    if(byId>=0){if(events[byId].ro){skipped++;continue}Object.assign(events[byId],ev);changed.push(events[byId]);updated++;continue}
+    if(events.some(e=>sig(e)===sig(ev))){skipped++;continue}
+    if(cloud)ev.id='tmp_'+uid();
+    events.push(ev);changed.push(ev);added++;
+  }
+  persistMany(changed);
+  return{added,updated,skipped};
+}
+function report(r){
+  const p=[`přidáno ${r.added}`];if(r.updated)p.push(`aktualizováno ${r.updated}`);if(r.skipped)p.push(`přeskočeno duplicit ${r.skipped}`);
+  return p.join(', ');
+}
+$('#icsInput').addEventListener('change',async function(){
+  const f=this.files[0];this.value='';if(!f)return;
+  try{
+    const list=parseIcs(await f.text());
+    if(!list.length){toast('V souboru nebyly nalezeny žádné akce.');return}
+    const r=mergeEvents(list);commit();
+    const y=+list[0].start.slice(0,4);
+    if(!list.some(e=>inYear(e))&&y){setYear(y)}
+    toast(`Import ICS: ${report(r)}.`);
+  }catch(err){toast('Soubor ICS se nepodařilo načíst.')}
 });
-const rs=document.querySelectorAll('#tb tr');
-rs.forEach(r=>{
-const c=r.querySelectorAll('td');
-const s=c[0].querySelector('input').value;
-const e=c[2].querySelector('input').value||s;
-const ty=c[5].querySelector('select').value.toLowerCase();
-if(!s)return;
-const sd=new Date(s),ed=new Date(e);
-let cu=new Date(sd);
-while(cu<=ed){
-const ds=`${cu.getFullYear()}-${String(cu.getMonth()+1).padStart(2,'0')}-${String(cu.getDate()).padStart(2,'0')}`;
-const ce=document.querySelector(`.cal-table td[data-date="${ds}"]`);
-if(ce){
-ce.classList.add('has-'+ty);
-ce.innerHTML=`${DN[cu.getDay()]} ${cu.getDate()}<br><b style="font-size:11px">${ty.toUpperCase()}</b>`;
+
+/* ================= JSON záloha ================= */
+function exportJson(){
+  const data={app:'kalskupiny-planovac',version:2,exported:new Date().toISOString(),year:YEAR,events};
+  download(`planovac-zaloha_${todayIso()}.json`,JSON.stringify(data,null,2),'application/json');
 }
-cu.setDate(cu.getDate()+1);
-}
+$('#jsonInput').addEventListener('change',async function(){
+  const f=this.files[0];this.value='';if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());
+    const arr=Array.isArray(d)?d:d.events;
+    if(!Array.isArray(arr))throw 0;
+    const r=mergeEvents(arr.filter(x=>x&&x.start).map(clean));commit();
+    toast(`Obnova ze zálohy: ${report(r)}.`);
+  }catch(err){toast('Soubor není platná záloha plánovače.')}
 });
+
+/* ================= Stahování souborů ================= */
+const safeName=s=>fold(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'akce';
+function download(name,text,type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:type+';charset=utf-8'}));
+  a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
 }
 
-function changeYear(){
-YEAR=parseInt(document.getElementById('yearSelect').value);
-document.getElementById('yearDisplay').textContent=YEAR;
-document.getElementById('yearTitle').textContent=YEAR.toString().split('').join(' ');
-saveData();
-bc();
-refresh();
+/* ================= Tisk ================= */
+function applyPrint(o){
+  printOpts=o;
+  document.body.classList.remove('p-both','p-cal','p-list','f-A3','f-A4');
+  document.body.classList.add('p-'+o.what,'f-'+o.fmt);
+  $('#pageRule').textContent=`@page{size:${o.fmt} landscape;margin:${o.fmt==='A3'?'8mm':'7mm'}}`;
+  renderPrintList();renderCalendar();
+  try{localStorage.setItem(KEY_PRINT,JSON.stringify(o))}catch(e){}
+}
+function openPrint(){
+  const dlg=$('#printDlg');
+  if(typeof dlg.showModal!=='function'){applyPrint(printOpts);window.print();return}
+  dlg.querySelector(`input[name=what][value=${printOpts.what}]`).checked=true;
+  dlg.querySelector(`input[name=fmt][value=${printOpts.fmt}]`).checked=true;
+  dlg.showModal();
+}
+$('#printDlg').addEventListener('close',function(){
+  if(this.returnValue!=='ok')return;
+  const fd=new FormData(this.querySelector('form'));
+  applyPrint({what:fd.get('what'),fmt:fd.get('fmt')});
+  setTimeout(()=>window.print(),60);            /* počkat, až se dialog zavře */
+});
+window.addEventListener('beforeprint',()=>applyPrint(printOpts));  /* i pro Ctrl+P */
+
+/* ================= Toast ================= */
+let toastT;
+function toast(msg,action){
+  const t=$('#toast');t.textContent='';
+  const s=document.createElement('span');s.textContent=msg;t.appendChild(s);
+  if(action){const b=document.createElement('button');b.textContent=action.label;b.onclick=()=>{action.fn();t.classList.remove('show')};t.appendChild(b)}
+  t.classList.add('show');clearTimeout(toastT);
+  toastT=setTimeout(()=>t.classList.remove('show'),action?7000:3500);
 }
 
-function initYearSelect(){
-const sel=document.getElementById('yearSelect');
-for(let y=2026;y<=2050;y++){
-const opt=document.createElement('option');
-opt.value=y;
-opt.textContent=y;
-if(y===YEAR)opt.selected=true;
-sel.appendChild(opt);
+/* ================= Ovládání ================= */
+function setYear(y){YEAR=y;saveYear();if(cloud){events=events.filter(e=>inYear(e));renderAll();reloadCloud()}else renderAll()}
+$('#yearSelect').addEventListener('change',e=>setYear(+e.target.value));
+$('#prevYear').addEventListener('click',()=>setYear(YEAR-1));
+$('#nextYear').addEventListener('click',()=>setYear(YEAR+1));
+$('#addBtn').addEventListener('click',()=>addEvent());
+$('#printBtn').addEventListener('click',openPrint);
+$('#search').addEventListener('input',renderList);
+$('#typeFilter').addEventListener('change',renderList);
+$('#yearOnly').addEventListener('change',renderList);
+$('#dataMenu').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]');if(!b)return;
+  $('#dataMenu').open=false;
+  ({
+    importIcs:()=>$('#icsInput').click(),
+    exportIcs:()=>{const l=visible();if(!l.length){toast('Žádné akce k exportu.');return}
+      download(`Akce_${$('#yearOnly').checked?YEAR:'vse'}.ics`,buildIcs(l),'text/calendar');toast(`Exportováno ${l.length} akcí.`)},
+    exportJson,
+    importJson:()=>$('#jsonInput').click(),
+    cloud:openCloud,
+    reload:()=>reloadCloud(),
+    deleteAll:()=>{const n=events.filter(e=>!e.ro).length;if(!n)return;
+      if(confirm(cloud?`Opravdu smazat ${n} akcí roku ${YEAR} z Google Kalendáře?`:`Opravdu smazat všech ${n} akcí?`))removeEvents(events.filter(e=>!e.ro).map(e=>e.id),'Akce smazány.')}
+  })[b.dataset.act]();
+});
+document.addEventListener('click',e=>{if(!e.target.closest('#dataMenu'))$('#dataMenu').open=false});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#dataMenu').open=false});
+
+/* ================= Připojení ke Google Kalendáři ================= */
+function openCloud(){
+  const d=$('#cloudDlg'), local=readLocal();
+  $('#cUrl').value=cloud?cloud.url:'';$('#cKey').value=cloud?cloud.key:'';
+  $('#cMigrateN').textContent=local.length;$('#cMigrateRow').hidden=!local.length||!!cloud;$('#cMigrate').checked=false;
+  $('#cOff').hidden=!cloud;$('#cMsg').textContent='';
+  d.showModal();
 }
-}
-window.onload=function(){
-const dataLoaded=loadData();
-initYearSelect();
-document.getElementById('yearSelect').value=YEAR;
-document.getElementById('yearDisplay').textContent=YEAR;
-document.getElementById('yearTitle').textContent=YEAR.toString().split('').join(' ');
-if(!dataLoaded){
-const t=document.getElementById('tb');
-t.innerHTML=`<tr class="type-voda">
-<td><input type="date" value="2026-01-15"></td>
-<td class="week">-</td>
-<td><input type="date" value="2026-01-15"></td>
-<td class="week">-</td>
-<td contenteditable="true">Jarní pobyt u vody</td>
-<td><select>
-<option value="Voda" selected>Voda</option>
-<option value="Hory">Hory</option>
-<option value="Vandr">Vandr</option>
-<option value="Festival">Festival</option>
-<option value="Jeřmanka">Jeřmanka</option>
-<option value="Ostatní">Ostatní</option>
-</select></td>
-<td contenteditable="true">Tradiční setkání</td>
-<td><button class="dlb">ICS</button></td>
-<td><button class="del" style="background:#dc3545;color:white;border:none;padding:5px 8px;border-radius:3px;cursor:pointer">🗑️</button></td>
-</tr>
-<tr class="type-vandr">
-<td><input type="date" value="2026-05-10"></td>
-<td class="week">-</td>
-<td><input type="date" value="2026-05-12"></td>
-<td class="week">-</td>
-<td contenteditable="true">Jarní vandr</td>
-<td><select>
-<option value="Voda">Voda</option>
-<option value="Hory">Hory</option>
-<option value="Vandr" selected>Vandr</option>
-<option value="Festival">Festival</option>
-<option value="Jeřmanka">Jeřmanka</option>
-<option value="Ostatní">Ostatní</option>
-</select></td>
-<td contenteditable="true">Třídenní výlet</td>
-<td><button class="dlb">ICS</button></td>
-<td><button class="del" style="background:#dc3545;color:white;border:none;padding:5px 8px;border-radius:3px;cursor:pointer">🗑️</button></td>
-</tr>`;
-}
-bi();
-bc();
-refresh();
-};
+$('#cSave').addEventListener('click',async()=>{
+  const cfg={url:$('#cUrl').value.trim(),key:$('#cKey').value.trim()}, msg=$('#cMsg'), btn=$('#cSave');
+  if(!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(cfg.url)){msg.textContent='Adresa musí být https://script.google.com/macros/s/…/exec';return}
+  if(!cfg.key){msg.textContent='Zadejte klíč.';return}
+  btn.disabled=true;msg.textContent='Ověřuji…';
+  try{
+    const p=await api('ping',{},cfg);
+    if(!cloud){clearTimeout(saveT);saveLocal()}       /* místní data zůstanou v prohlížeči jako záloha */
+    if($('#cMigrate').checked&&!$('#cMigrateRow').hidden){
+      const local=readLocal().map(e=>({...strip(e),id:'tmp_'+uid()}));
+      for(let i=0;i<local.length;i+=20){
+        msg.textContent=`Nahrávám místní akce… ${i}/${local.length}`;
+        await api('bulk',{events:local.slice(i,i+20)},cfg);
+      }
+    }
+    cloud=cfg;localStorage.setItem(KEY_CLOUD,JSON.stringify(cfg));
+    updateMode();$('#cloudDlg').close();
+    toast(`Připojeno ke kalendáři „${p.calendar}“.`);
+    reloadCloud();
+  }catch(e){msg.textContent='❌ '+e.message}
+  finally{btn.disabled=false}
+});
+$('#cOff').addEventListener('click',async()=>{
+  if(!confirm('Odpojit od Google Kalendáře? Akce v kalendáři zůstanou, stránka se přepne na data uložená v tomto prohlížeči.'))return;
+  await flush();
+  cloud=null;try{localStorage.removeItem(KEY_CLOUD)}catch(e){}
+  events=readLocal();sortEvents();updateMode();renderAll();$('#cloudDlg').close();
+  toast('Odpojeno – zobrazena data z tohoto prohlížeče.');
+});
+$('#modeBtn').addEventListener('click',openCloud);
+$('#saveState').addEventListener('click',()=>{if(failed.size){const l=[...failed];failed.clear();persistMany(l)}});
+document.addEventListener('visibilitychange',()=>{if(cloud&&!document.hidden&&!timers.size&&!inflight&&Date.now()-lastLoad>120000&&!document.activeElement.closest('#tb'))reloadCloud(true)});
+window.addEventListener('beforeunload',e=>{
+  if(!cloud&&saveT){clearTimeout(saveT);saveLocal()}
+  if(cloud&&(timers.size||inflight)){flush();e.preventDefault();e.returnValue=''}
+});
+
+/* ================= Start ================= */
+TYPES.forEach(t=>{const o=document.createElement('option');o.value=o.textContent=t.label;$('#typeFilter').appendChild(o)});
+$('#calHead').innerHTML=MONTHS.map(m=>`<th>${m}</th>`).join('');
+load();
+applyPrint(printOpts);
+updateMode();
+renderAll();
+if(cloud)reloadCloud();
 </script>
 </body>
 </html>
