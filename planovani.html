@@ -287,10 +287,12 @@ body.f-A4{--ph:5.2mm;--pfs:6pt;--pts:15pt}
       <label><input type="radio" name="fmt" value="A3" checked> A3 na šířku</label>
       <label><input type="radio" name="fmt" value="A4"> A4 na šířku</label>
     </fieldset>
+    <p class="note ios-only" id="iosNote" hidden><b>iPhone/iPad:</b> v náhledu tisku klepněte vpravo nahoře na ikonu <b>Sdílet</b> → <b>Uložit do Souborů</b> – vznikne PDF. Na papír vyberte orientaci <b>na šířku</b>, pokud ji tiskárna nabízí.</p>
+    <p class="note" id="standaloneNote" hidden>⚠️ Stránka je otevřená jako aplikace z plochy, kde iOS tisk často nepovolí. Pokud se náhled neotevře, otevřete adresu v Safari.</p>
     <p class="note">Kalendář se vejde na jednu stránku. Seznam akcí se tiskne podle aktuálního filtru. V tiskovém dialogu prohlížeče ponechte měřítko „Výchozí“ (100&nbsp;%).</p>
     <div class="dlg-actions">
       <button class="btn" value="cancel">Zrušit</button>
-      <button class="btn primary" value="ok">Tisknout</button>
+      <button type="button" class="btn primary" id="doPrint">Tisknout</button>
     </div>
   </form>
 </dialog>
@@ -395,17 +397,11 @@ function load(){
     const p=JSON.parse(localStorage.getItem(KEY_PRINT)||'null'); if(p&&p.what&&p.fmt)printOpts=p;
     const c=JSON.parse(localStorage.getItem(KEY_CLOUD)||'null'); if(c&&c.url&&c.key){cloud=c;events=[];return}
     const raw=localStorage.getItem(KEY);
-    if(raw===null){events=sample();return}
+    if(raw===null){events=[];return}
     const arr=JSON.parse(raw);
     events=Array.isArray(arr)?arr.filter(r=>r&&r.start).map(clean):[];
-  }catch(e){events=events.length?events:sample()}
+  }catch(e){events=[]}
   sortEvents();
-}
-function sample(){
-  return [
-    {id:uid(),start:`${YEAR}-01-15`,end:`${YEAR}-01-15`,title:'Jarní pobyt u vody',type:'Voda',desc:'Tradiční setkání'},
-    {id:uid(),start:`${YEAR}-05-10`,end:`${YEAR}-05-12`,title:'Jarní vandr',type:'Vandr',desc:'Třídenní výlet'}
-  ];
 }
 function readLocal(){try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a.filter(r=>r&&r.start).map(clean):[]}catch(e){return[]}}
 function saveYear(){try{localStorage.setItem(KEY_YEAR,String(YEAR))}catch(e){}}
@@ -887,20 +883,29 @@ function applyPrint(o){
   renderPrintList();renderCalendar();fitBoxes(true);
   try{localStorage.setItem(KEY_PRINT,JSON.stringify(o))}catch(e){}
 }
+const IS_IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const IS_STANDALONE=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+let printPrepared=0;
+/* window.print() se volá přímo v obsluze klepnutí – iOS Safari jinak tisk tiše zablokuje */
+function doPrint(o){
+  applyPrint(o);printPrepared=Date.now();
+  try{window.print()}catch(e){toast('Tisk se nepodařilo otevřít – zkuste stránku otevřít v Safari / Chrome.')}
+}
 function openPrint(){
   const dlg=$('#printDlg');
-  if(typeof dlg.showModal!=='function'){applyPrint(printOpts);window.print();return}
+  if(typeof dlg.showModal!=='function'){doPrint(printOpts);return}
+  $('#iosNote').hidden=!IS_IOS;$('#standaloneNote').hidden=!(IS_IOS&&IS_STANDALONE);
   dlg.querySelector(`input[name=what][value=${printOpts.what}]`).checked=true;
   dlg.querySelector(`input[name=fmt][value=${printOpts.fmt}]`).checked=true;
   dlg.showModal();
 }
-$('#printDlg').addEventListener('close',function(){
-  if(this.returnValue!=='ok')return;
-  const fd=new FormData(this.querySelector('form'));
-  applyPrint({what:fd.get('what'),fmt:fd.get('fmt')});
-  setTimeout(()=>window.print(),60);            /* počkat, až se dialog zavře */
+$('#doPrint').addEventListener('click',()=>{
+  const dlg=$('#printDlg'), fd=new FormData(dlg.querySelector('form'));
+  dlg.close();
+  doPrint({what:fd.get('what'),fmt:fd.get('fmt')});   /* synchronně, bez setTimeout */
 });
-window.addEventListener('beforeprint',()=>applyPrint(printOpts));  /* i pro Ctrl+P */
+/* Ctrl+P / tisk z menu prohlížeče – připravit jen pokud to už neudělalo tlačítko */
+window.addEventListener('beforeprint',()=>{if(Date.now()-printPrepared>3000)applyPrint(printOpts)});
 
 /* ================= Toast ================= */
 let toastT;
