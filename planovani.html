@@ -94,18 +94,28 @@ tr.flash td{animation:flash 1.2s ease}
 .chip b{font-weight:700}
 .chip.holi{background:#fff;color:#b91c1c}
 .cal-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.cal-table{width:100%;min-width:1100px;border-collapse:collapse;table-layout:fixed;font-size:12px}
+.cal-table{--rh:28px;width:100%;min-width:1250px;border-collapse:collapse;table-layout:fixed;font-size:12px}
 .cal-table th{background:#1d2433;color:#fff;padding:6px 2px;border:1px solid #1d2433;font-weight:700;text-align:center}
-.cal-table td{border:1px solid #d5d9e0;padding:0;height:28px;overflow:hidden;cursor:pointer}
-.cal-table td.empty{background:#eceef2;cursor:default}
-.cal-table td.weekend:not(.has){background:#f7f7f9}
-.cal-table td:not(.empty):hover{box-shadow:inset 0 0 0 2px var(--accent)}
-.cell{display:flex;align-items:center;gap:4px;height:100%;padding:0 4px;white-space:nowrap;overflow:hidden}
-.cell .d{flex:0 0 auto;min-width:3.1em;color:#444}
-.cell .t{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;font-weight:700}
-.weekend .d{color:#c00;font-weight:700}
-.holiday .d{color:#c00;font-weight:700;text-decoration:underline dotted}
+.cal-table td{border:1px solid #d5d9e0;padding:0;height:var(--rh);overflow:hidden;cursor:pointer;vertical-align:middle}
+.cal-table td.lbl{border-left:2px solid #8b93a1;border-right-color:#eceef2;padding:0 3px;white-space:nowrap;color:#444}
+.cal-table td.free{border-left-color:#eceef2}
+.cal-table td.empty{background:#eceef2;cursor:default;border-left:2px solid #8b93a1}
+.cal-table td.weekend:not(.has),.cal-table td.free.weekend{background:#f7f7f9}
+.cal-table td.lbl.weekend{color:#c00;font-weight:700}
+.cal-table td.lbl.holiday{color:#c00;font-weight:700;text-decoration:underline dotted}
 .cal-table td.today{box-shadow:inset 0 0 0 2px #111}
+.cal-table td.ev{height:auto;border-left-color:rgba(0,0,0,.08)}
+.cal-table td:not(.empty):hover{box-shadow:inset 0 0 0 2px var(--accent)}
+/* blok akce: přes všechny dny akce, text na střed, zalamuje se jen mezi slovy */
+.evbox{height:calc(var(--rh) * var(--n) - 2px);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.15em;
+  text-align:center;overflow:hidden;padding:0 3px;font-weight:700;line-height:1.15;
+  white-space:normal;overflow-wrap:normal;word-break:normal;hyphens:manual}
+.evbox span{display:block;max-width:100%}
+/* simulace tiskového rozměru – jen na okamžik při přizpůsobení písma před tiskem */
+body.print-sim .cal-table{min-width:0;font-size:var(--pfs);--rh:var(--ph)}
+body.print-sim.f-A3 .cal-table{width:404mm}
+body.print-sim.f-A4 .cal-table{width:283mm}
+body.print-sim .evbox{padding:0 .6mm}
 .hint{font-size:13px;color:var(--muted);margin:10px 0 0}
 
 /* ---------- Dialog, toast ---------- */
@@ -168,9 +178,13 @@ body.f-A4{--ph:5.2mm;--pfs:6pt;--pts:15pt}
   .cal-scroll{overflow:visible}
   .cal-table{min-width:0;font-size:var(--pfs)}
   .cal-table th{padding:1mm 0}
-  .cal-table td{height:var(--ph);border-color:#999}
+  .cal-table{--rh:var(--ph)}
+  .cal-table td{border-color:#999}
+  .cal-table td.lbl,.cal-table td.empty{border-left:.5mm solid #333}
+  .cal-table td.lbl{border-right-color:#ddd;padding:0 .6mm}
+  .cal-table td.free,.cal-table td.ev{border-left-color:#ddd}
   .cal-table td.today{box-shadow:none}
-  .cell{padding:0 1mm;gap:1mm}
+  .evbox{padding:0 .6mm}
 
   .pl-title{font-size:16pt;margin:0 0 4mm}
   table.pl{width:100%;border-collapse:collapse;font-size:9pt}
@@ -250,6 +264,7 @@ body.f-A4{--ph:5.2mm;--pfs:6pt;--pts:15pt}
     </div>
     <div class="cal-scroll">
       <table class="cal-table">
+        <colgroup id="calCols"></colgroup>
         <thead><tr id="calHead"></tr></thead>
         <tbody id="cb"></tbody>
       </table>
@@ -549,39 +564,77 @@ function renderCalendar(){
       byDay.get(ds).push(ev);
     }
   }
+  const bgOf=evs=>{const cs=[...new Set(evs.map(e=>color(e.type)))],st=100/cs.length;
+    return cs.length===1?cs[0]:`linear-gradient(90deg,${cs.map((c,i)=>`${c} ${i*st}% ${(i+1)*st}%`).join(',')})`};
+  const tip=e=>`${e.title||'(bez názvu)'} [${e.type}] ${fmtCz(e.start)}${e.end!==e.start?' – '+fmtCz(e.end):''}`;
+
+  /* bloky po měsících: navazující dny se společnou akcí se sloučí do jednoho bloku (rowspan) */
+  const blocks=[];   /* blocks[m][day] = {len,evs} na prvním dni bloku, 'skip' na dalších dnech */
+  for(let m=0;m<12;m++){
+    const dim=new Date(YEAR,m+1,0).getDate(), col=[];
+    for(let d=1;d<=dim;){
+      const first=byDay.get(iso(new Date(YEAR,m,d)));
+      if(!first){d++;continue}
+      const set=new Set(first);let e=d;
+      while(e<dim){
+        const nx=byDay.get(iso(new Date(YEAR,m,e+1)))||[];
+        if(!nx.some(x=>set.has(x)))break;
+        nx.forEach(x=>set.add(x));e++;
+      }
+      col[d]={len:e-d+1,evs:[...set]};
+      for(let k=d+1;k<=e;k++)col[k]='skip';
+      d=e+1;
+    }
+    blocks.push(col);
+  }
+
   const hol=holidays(YEAR), today=todayIso(), tb=$('#cb'), frag=document.createDocumentFragment();
   for(let day=1;day<=31;day++){
     const tr=document.createElement('tr');
     for(let m=0;m<12;m++){
-      const td=document.createElement('td'), dt=new Date(YEAR,m,day);
-      if(dt.getMonth()!==m){td.className='empty';tr.appendChild(td);continue}
-      const ds=iso(dt), dw=dt.getDay(), evs=byDay.get(ds)||[], tips=[];
-      td.dataset.date=ds;
-      if(dw===0||dw===6)td.classList.add('weekend');
-      if(hol.has(ds)){td.classList.add('holiday');tips.push('🇨🇿 '+hol.get(ds))}
-      if(ds===today)td.classList.add('today');
-      const cell=document.createElement('div');cell.className='cell';
-      const d=document.createElement('span');d.className='d';d.textContent=`${DN[dw]} ${day}`;cell.appendChild(d);
-      if(evs.length){
-        td.classList.add('has');
-        const cs=[...new Set(evs.map(e=>color(e.type)))], st=100/cs.length;
-        td.style.background=cs.length===1?cs[0]:`linear-gradient(90deg,${cs.map((c,i)=>`${c} ${i*st}% ${(i+1)*st}%`).join(',')})`;
-        /* název jen v první den akce (nebo 1. den měsíce), další dny jen barva */
-        const starts=evs.filter(e=>e.start===ds||day===1);
-        if(starts.length){
-          const t=document.createElement('span');t.className='t';
-          t.textContent=starts.map(e=>e.title||e.type).join(' · ');
-          cell.appendChild(t);
-        }
-        evs.forEach(e=>tips.push(`${e.title||'(bez názvu)'} [${e.type}] ${fmtCz(e.start)}${e.end!==e.start?' – '+fmtCz(e.end):''}`));
+      const dt=new Date(YEAR,m,day);
+      if(dt.getMonth()!==m){const td=document.createElement('td');td.className='empty';td.colSpan=2;tr.appendChild(td);continue}
+      const ds=iso(dt), dw=dt.getDay(), evs=byDay.get(ds)||[];
+      /* den */
+      const lb=document.createElement('td');lb.className='lbl';lb.dataset.date=ds;lb.textContent=`${DN[dw]} ${day}`;
+      const tips=[];
+      if(dw===0||dw===6)lb.classList.add('weekend');
+      if(hol.has(ds)){lb.classList.add('holiday');tips.push('🇨🇿 '+hol.get(ds))}
+      if(ds===today)lb.classList.add('today');
+      if(evs.length){lb.classList.add('has');lb.style.background=bgOf(evs);evs.forEach(e=>tips.push(tip(e)))}
+      if(tips.length)lb.title=tips.join('\n');
+      tr.appendChild(lb);
+      /* akce */
+      const bl=blocks[m][day];
+      if(bl==='skip')continue;
+      const td=document.createElement('td');
+      if(!bl){td.className='free';td.dataset.date=ds;if(dw===0||dw===6)td.classList.add('weekend')}
+      else{
+        td.className='ev';td.rowSpan=bl.len;td.dataset.id=bl.evs[0].id;
+        td.style.background=bgOf(bl.evs);td.title=bl.evs.map(tip).join('\n');
+        const box=document.createElement('div');box.className='evbox';box.style.setProperty('--n',bl.len);
+        bl.evs.forEach(e=>{const s=document.createElement('span');s.textContent=e.title||e.type;box.appendChild(s)});
+        td.appendChild(box);
       }
-      if(tips.length)td.title=tips.join('\n');
-      td.appendChild(cell);tr.appendChild(td);
+      tr.appendChild(td);
     }
     frag.appendChild(tr);
   }
   tb.textContent='';tb.appendChild(frag);
+  fitBoxes();
 }
+/* Zmenší písmo v bloku, dokud se text (celá slova) nevejde. forPrint = změřit v rozměrech tiskové stránky. */
+function fitBoxes(forPrint){
+  const boxes=document.querySelectorAll('#cb .evbox');if(!boxes.length)return;
+  if(forPrint)document.body.classList.add('print-sim');
+  boxes.forEach(b=>{
+    let f=1;b.style.fontSize='';
+    while(f>0.55&&(b.scrollHeight>b.clientHeight+1||b.scrollWidth>b.clientWidth+1)){f-=0.05;b.style.fontSize=f.toFixed(2)+'em'}
+  });
+  if(forPrint)document.body.classList.remove('print-sim');
+}
+window.addEventListener('afterprint',()=>fitBoxes());
+window.addEventListener('resize',()=>{clearTimeout(window._fitT);window._fitT=setTimeout(()=>fitBoxes(),200)});
 function renderLegend(){
   const lg=$('#legend');lg.textContent='';
   const yearEvents=events.filter(e=>inYear(e));
@@ -702,6 +755,8 @@ function removeEvents(ids,msg){
 
 /* ================= Roční kalendář – klepnutí ================= */
 $('#cb').addEventListener('click',e=>{
+  const blk=e.target.closest('td.ev');
+  if(blk){const ev=events.find(x=>x.id===blk.dataset.id);if(ev){resetFiltersFor(ev);flash(ev.id,false)}return}
   const td=e.target.closest('td[data-date]');if(!td)return;
   const ds=td.dataset.date, ev=events.find(x=>x.start<=ds&&x.end>=ds);
   if(ev){resetFiltersFor(ev);flash(ev.id,false)}
@@ -829,7 +884,7 @@ function applyPrint(o){
   document.body.classList.remove('p-both','p-cal','p-list','f-A3','f-A4');
   document.body.classList.add('p-'+o.what,'f-'+o.fmt);
   $('#pageRule').textContent=`@page{size:${o.fmt} landscape;margin:${o.fmt==='A3'?'8mm':'7mm'}}`;
-  renderPrintList();renderCalendar();
+  renderPrintList();renderCalendar();fitBoxes(true);
   try{localStorage.setItem(KEY_PRINT,JSON.stringify(o))}catch(e){}
 }
 function openPrint(){
@@ -932,7 +987,8 @@ window.addEventListener('beforeunload',e=>{
 
 /* ================= Start ================= */
 TYPES.forEach(t=>{const o=document.createElement('option');o.value=o.textContent=t.label;$('#typeFilter').appendChild(o)});
-$('#calHead').innerHTML=MONTHS.map(m=>`<th>${m}</th>`).join('');
+$('#calHead').innerHTML=MONTHS.map(m=>`<th colspan="2">${m}</th>`).join('');
+$('#calCols').innerHTML='<col style="width:2.75%"><col style="width:5.583%">'.repeat(12);
 load();
 applyPrint(printOpts);
 updateMode();

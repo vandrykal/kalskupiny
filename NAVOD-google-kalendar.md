@@ -57,10 +57,15 @@ Klíč posílejte jen editorům a soukromě. Členové, kteří akce jen čtou, 
 ## D. Jak to uvidí ostatní
 
 - **S Google účtem:** stačí sdílení z kroku A2. Změny se objeví téměř hned a fungují i v telefonu (Google Kalendář, iPhone s přidaným Google účtem).
-- **Bez Google účtu:** v Nastavení kalendáře → **Integrovat kalendář** zkopírujte **Tajnou adresu ve formátu iCal** a pošlete ji soukromě.
+- **iPhone s Google účtem (doporučeno):** *Nastavení → Kalendář → Účty → Přidat účet → Google*. Pak na <https://calendar.google.com/calendar/syncselect> zaškrtněte sdílený kalendář „Akce skupiny“. Bez tohoto kroku iPhone sdílené kalendáře nezobrazí.
+- **Bez Google účtu (odběr):** v Nastavení kalendáře → **Integrovat kalendář** zkopírujte **Tajnou adresu ve formátu iCal** (obsahuje `/private-…/basic.ics`) a pošlete ji soukromě.
   - iPhone: *Nastavení → Kalendář → Účty → Přidat účet → Jiný → Přidat odebíraný kalendář*.
   - Outlook: *Přidat kalendář → Odebírat z webu*.
   - Aktualizace přichází podle intervalu obnovy dané aplikace.
+  - **Chyba „Nelze se připojit pomocí SSL“ / „Nelze ověřit informace o účtu“:** iPhone takto hlásí i to, že adresa nevrací kalendář.
+    - Nejčastěji jde o **veřejnou** adresu (`…/public/basic.ics`), která u neveřejného kalendáře nefunguje. Použijte **tajnou** adresu.
+    - Kontrola: vložte adresu do Safari. Musí nabídnout soubor kalendáře, ne chybovou stránku.
+    - Adresu vkládejte celou, bez mezer a zalomení. Nabídku „pokračovat bez SSL“ nepoužívejte.
 - Když tajná adresa unikne, dejte u ní **Resetovat**. Stará přestane fungovat.
 
 ## E. Bezpečnost a údržba
