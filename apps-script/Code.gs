@@ -128,6 +128,7 @@ function toApp_(ev) {
     title: title,
     type: type || 'Ostatní',
     desc: (ev.getDescription() || '').replace(/<[^>]*>/g, ' ').replace(/\s*\n+\s*/g, ' · ').trim(),
+    off: String(ev.getTag('bezDovolene') || '').split(',').filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }),
     ro: ev.isRecurringEvent() || !ev.isAllDayEvent()   // opakované a časované akce upravujte přímo v Google Kalendáři
   };
 }
@@ -165,6 +166,9 @@ function upsert_(cal, e) {
     ev = cal.createAllDayEvent(title, start, endEx, { description: desc });
   }
   ev.setTag('typ', type);
+  // dny akce, které se NEpočítají do dovolené (např. odjezd až po práci)
+  const off = (Array.isArray(e.off) ? e.off : []).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); });
+  ev.setTag('bezDovolene', off.join(','));
   ev.setColor(TYPES[type]);
   return toApp_(ev);
 }

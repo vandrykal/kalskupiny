@@ -75,6 +75,9 @@ Klíč posílejte jen editorům a soukromě. Členové, kteří akce jen čtou, 
 | Klíč se dostal k nepovolaným | V editoru skriptu spusťte `zmenitKlic`. Nový klíč z protokolu znovu zadejte u editorů. |
 | Unikla tajná adresa iCal | Kalendář → Integrovat kalendář → Resetovat. |
 | Chci zpět jen ukládání v prohlížeči | Štítek ☁️ → **Odpojit**. Akce v kalendáři zůstanou. |
+| Aktualizace skriptu (nová verze `Code.gs`) | Vložte nový kód a dejte **Nasadit → Spravovat nasazení → ✏️ → Nová verze**. Adresa `/exec` i klíč zůstanou. |
 | Záloha | Menu **Data → Záloha (JSON)**, nebo export v Google Kalendáři. |
+
+**Dovolená:** odškrtnuté dny dovolené se ukládají do události jako skrytý štítek `bezDovolene`. Vyžaduje verzi `Code.gs` z 9. 12. 2026 nebo novější.
 
 **Omezení:** Opakované akce a akce s časem vytvořené přímo v Google Kalendáři se ve stránce zobrazí, ale jen pro čtení. Upravují se v Google Kalendáři. Ve stránce se pracuje vždy s jedním vybraným rokem.

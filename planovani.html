@@ -136,26 +136,26 @@ fieldset label{display:flex;gap:8px;align-items:center;padding:4px 0;cursor:poin
 .print-only{display:none}
 
 /* ---------- Dovolená ---------- */
-.vac-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
-.stat{background:#f6f7f9;border-radius:10px;padding:10px 12px}
-.stat .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.stat .num{font-size:28px;font-weight:800;line-height:1.1}
-.stat.bad .num{color:var(--danger)}
-.stat.good .num{color:#15803d}
-.stat input{width:100%;max-width:5em;font-size:24px;font-weight:800;border:1px solid var(--line);border-radius:8px;padding:2px 6px;background:#fff}
-.vac-types{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px;font-size:13px;color:var(--muted)}
-.vac-types label{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;background:var(--c);border:1px solid rgba(0,0,0,.08);color:var(--ink);cursor:pointer}
-.vac-types label:has(input:not(:checked)){opacity:.45;text-decoration:line-through}
-.vac-months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end}
-.vm{text-align:center;font-size:11px;color:var(--muted)}
-.vm .bar{background:var(--accent);border-radius:4px 4px 0 0;margin:0 auto 3px;width:70%;min-height:2px}
-.vm b{display:block;color:var(--ink);font-size:13px}
-.vac{text-align:center;font-weight:700;width:64px}
-.vac.none{color:var(--muted);font-weight:400}
-@media (max-width:760px){.vac-stats{gap:6px}.stat .num{font-size:22px}.vac-months b{font-size:11px}}
+.vac-total{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.vac-total .num{font-size:34px;font-weight:800;line-height:1}
+.vac{text-align:center;width:72px}
+.vac-btn{border:1px solid rgba(0,0,0,.12);background:rgba(255,255,255,.7);border-radius:99px;padding:3px 10px;font-weight:700;cursor:pointer;white-space:nowrap}
+.vac-btn[aria-expanded=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.vac-btn:disabled{opacity:.5;cursor:default}
+tr.days-row td{background:var(--c);background:color-mix(in srgb,var(--c) 30%,#fff);border-radius:0 0 8px 8px;padding:8px 10px 10px}
+.daychips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.daychips .cap{color:var(--muted);margin-right:4px}
+.dchip{white-space:nowrap;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;background:#fff;border:1px solid rgba(0,0,0,.12);cursor:pointer;user-select:none}
+.dchip:has(input:not(:checked)){opacity:.55;text-decoration:line-through}
+.dchip input{margin:0}
+.cal-table td.lbl.vacday::after{content:"●";font-size:.6em;color:#1d4ed8;margin-left:2px;vertical-align:middle}
+.chip.vacleg{background:#fff;color:#1d4ed8}
+
 
 /* ---------- Mobil: řádky jako karty ---------- */
 @media (max-width:760px){
+  table.events tr.days-row{display:block;margin-top:-10px;border-radius:0 0 10px 10px;padding:0;box-shadow:inset 5px 0 0 var(--c)}
+  table.events tr.days-row td{display:block;background:none}
   .topbar h1{font-size:17px}
   .actions{margin-left:0;width:100%}
   .actions .btn{flex:1;justify-content:center}
@@ -272,15 +272,8 @@ body.f-A4{--ph:5.2mm;--pfs:6pt;--pts:15pt}
   </section>
 
   <section class="card no-print" id="vacCard">
-    <div class="list-head"><h2>🏖️ Dovolená <span id="vacYear"></span></h2></div>
-    <div class="vac-stats">
-      <div class="stat" id="vacNeedBox"><div class="lbl">Potřeba</div><div class="num" id="vacNeed">0</div></div>
-      <div class="stat"><div class="lbl">Nárok</div><input type="number" id="vacAllow" min="0" max="99" step="0.5" inputmode="decimal" aria-label="Nárok na dovolenou (dny)"></div>
-      <div class="stat" id="vacLeftBox"><div class="lbl">Zbývá</div><div class="num" id="vacLeft">–</div></div>
-    </div>
-    <div class="vac-types" id="vacTypes"><span>Počítat:</span></div>
-    <div class="vac-months" id="vacMonths"></div>
-    <p class="hint">Počítají se pracovní dny (po–pá) bez státních svátků v roce <span class="yr2"></span>. Překrývající se akce se počítají jen jednou.</p>
+    <div class="vac-total"><h2>🏖️ Dovolená <span id="vacYear"></span>:</h2><span class="num" id="vacNeed">0</span><span id="vacUnit">pracovních dní</span></div>
+    <p class="hint">Automaticky se počítají všední dny (po–pá) s akcí, bez víkendů a státních svátků. Překrývající se akce se počítají jednou. Jednotlivé dny upravíte tlačítkem ve sloupci <b>Dovol.</b> u akce (např. když se odjíždí až po práci).</p>
   </section>
 
   <!-- Tisková verze seznamu (na obrazovce skrytá) -->
@@ -364,7 +357,7 @@ const TYPES=[
 const DEFAULT_TYPE='Voda';
 const DN=['Ne','Po','Út','St','Čt','Pá','So'];
 const MONTHS=['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'];
-const KEY='kalendarAkce', KEY_YEAR='kalendarRok', KEY_PRINT='kalendarTisk', KEY_CLOUD='kalendarCloud', KEY_VAC='kalendarDovolena';
+const KEY='kalendarAkce', KEY_YEAR='kalendarRok', KEY_PRINT='kalendarTisk', KEY_CLOUD='kalendarCloud';
 
 /* ================= Stav ================= */
 let events=[];
@@ -399,7 +392,8 @@ function clean(r){
   const s=parse(r.start)?r.start:todayIso();
   let e=parse(r.end)?r.end:s; if(e<s)e=s;
   return {id:String(r.id||uid()),start:s,end:e,title:String(r.title??'').trim(),
-          type:normType(r.type)||'Ostatní',desc:String(r.desc??'').replace(/\s*\n+\s*/g,' · ').trim()};
+          type:normType(r.type)||'Ostatní',desc:String(r.desc??'').replace(/\s*\n+\s*/g,' · ').trim(),
+          off:[...new Set(Array.isArray(r.off)?r.off.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>=s&&d<=e):[])].sort()};
 }
 function sortEvents(){events.sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end)||a.title.localeCompare(b.title,'cs'))}
 
@@ -413,19 +407,18 @@ function easter(y){
 const holCache=new Map();
 function holidaysCached(y){if(!holCache.has(y))holCache.set(y,holidays(y));return holCache.get(y)}
 /* ---- Dovolená: pracovní dny (po–pá bez svátků) ---- */
-let vacCfg={types:null,allow:null};   /* types=null → všechny typy */
-const vacCounts=t=>!vacCfg.types||vacCfg.types.includes(t);
+/* ---- Dovolená: všední dny akce bez svátků, mínus dny odškrtnuté u akce (ev.off) ---- */
 const isWorkday=d=>{const w=d.getDay();return w!==0&&w!==6&&!holidaysCached(d.getFullYear()).has(iso(d))};
 function eachDay(ev,fn,from,to){
   let d=parse(from&&ev.start<from?from:ev.start);const end=to&&ev.end>to?to:ev.end;
   for(let n=0;iso(d)<=end&&n<800;d=addDays(d,1),n++)fn(d);
 }
-function vacDays(ev){let n=0;eachDay(ev,d=>{if(isWorkday(d))n++});return n}
-function vacSummary(y=YEAR){
-  const set=new Set(), months=Array(12).fill(0);
-  events.forEach(ev=>{if(vacCounts(ev.type)&&inYear(ev,y))eachDay(ev,d=>{if(isWorkday(d))set.add(iso(d))},`${y}-01-01`,`${y}-12-31`)});
-  set.forEach(ds=>months[+ds.slice(5,7)-1]++);
-  return{total:set.size,months};
+const workdays=ev=>{const a=[];eachDay(ev,d=>{if(isWorkday(d))a.push(iso(d))});return a};
+const vacDays=ev=>workdays(ev).filter(ds=>!(ev.off||[]).includes(ds)).length;
+function vacSet(y=YEAR){
+  const set=new Set();
+  events.forEach(ev=>{if(inYear(ev,y))eachDay(ev,d=>{const ds=iso(d);if(isWorkday(d)&&!(ev.off||[]).includes(ds))set.add(ds)},`${y}-01-01`,`${y}-12-31`)});
+  return set;
 }
 function holidays(y){
   const H={'01-01':'Nový rok, Den obnovy samostatného českého státu','05-01':'Svátek práce','05-08':'Den vítězství',
@@ -469,7 +462,7 @@ function setStatus(text,kind){
 function commit(){sortEvents();renderAll()}
 
 /* ================= Ukládání změn (prohlížeč / Google Kalendář) ================= */
-const strip=ev=>({id:ev.id,start:ev.start,end:ev.end,title:ev.title,type:ev.type,desc:ev.desc});
+const strip=ev=>({id:ev.id,start:ev.start,end:ev.end,title:ev.title,type:ev.type,desc:ev.desc,off:[...(ev.off||[])]});
 let saveT, chain=Promise.resolve(), inflight=0, lastLoad=0;
 const timers=new Map(), failed=new Set();
 
@@ -495,6 +488,7 @@ function enqueue(fn){
 }
 function applyServer(ev,s){
   const old=ev.id;ev.id=s.id;ev.ro=!!s.ro;failed.delete(ev);
+  if(expanded.has(old)){expanded.delete(old);expanded.add(s.id)}
   if(old!==s.id)document.querySelectorAll('#tb tr').forEach(r=>{if(r.dataset.id===old)r.dataset.id=s.id});
 }
 /* jedna akce se změnila */
@@ -559,7 +553,7 @@ const ROW_HTML=`<td data-l="Od"><input type="date" class="f-start" aria-label="Z
 <td class="week w-start"></td>
 <td data-l="Do"><input type="date" class="f-end" aria-label="Konec" required></td>
 <td class="week w-end"></td>
-<td data-l="Dovolená" class="vac"></td>
+<td data-l="Dovolená" class="vac"><button type="button" class="vac-btn" aria-expanded="false" title="Upravit dny dovolené"></button></td>
 <td data-l="Název akce" class="c-title"><input type="text" class="f-title" placeholder="Název akce" aria-label="Název akce"></td>
 <td data-l="Typ"><select class="f-type" aria-label="Typ">${TYPES.map(t=>`<option>${t.label}</option>`).join('')}</select></td>
 <td data-l="Popis" class="c-desc"><input type="text" class="f-desc" placeholder="Popis" aria-label="Popis"></td>
@@ -582,18 +576,43 @@ function fillRow(tr,ev){
   tr.querySelector('.f-desc').value=ev.desc;
   tr.querySelector('.w-start').textContent=wk(parse(ev.start));
   tr.querySelector('.w-end').textContent=wk(parse(ev.end));
-  const vc=tr.querySelector('.vac'), vd=vacDays(ev);
-  vc.textContent=vacCounts(ev.type)?vd:'–';vc.classList.toggle('none',!vacCounts(ev.type)||!vd);
-  vc.title=vacCounts(ev.type)?`${vd} pracovních dní`:`Typ „${ev.type}“ se do dovolené nepočítá`;
+  const vb=tr.querySelector('.vac-btn'), wd=workdays(ev).length;
+  vb.textContent=`${vacDays(ev)} ${wd?(expanded.has(ev.id)?'▴':'▾'):''}`.trim();
+  vb.disabled=!wd||!!ev.ro;vb.setAttribute('aria-expanded',expanded.has(ev.id));
+  vb.title=wd?`${vacDays(ev)} z ${wd} všedních dní – klepnutím upravíte`:'Akce nemá žádný všední den';
   tr.classList.toggle('ro',!!ev.ro);
   tr.querySelectorAll('input,select,.f-del').forEach(el=>el.disabled=!!ev.ro);
   tr.title=ev.ro?'Opakovaná nebo časovaná akce – upravte ji přímo v Google Kalendáři.':'';
+}
+const expanded=new Set();
+/* řádek se zaškrtávacími dny dovolené pod akcí */
+function daysRowEl(ev){
+  const tr=document.createElement('tr');tr.className='days-row';tr.dataset.id=ev.id;tr.style.setProperty('--c',color(ev.type));
+  const td=document.createElement('td');td.colSpan=9;
+  const box=document.createElement('div');box.className='daychips';
+  const cap=document.createElement('span');cap.className='cap';cap.textContent='Dovolená v tyto dny:';box.appendChild(cap);
+  workdays(ev).forEach(ds=>{
+    const l=document.createElement('label');l.className='dchip';
+    const c=document.createElement('input');c.type='checkbox';c.dataset.d=ds;c.checked=!(ev.off||[]).includes(ds);c.disabled=!!ev.ro;
+    l.append(c,document.createTextNode(fmtCz(ds)));box.appendChild(l);
+  });
+  td.appendChild(box);tr.appendChild(td);return tr;
+}
+function toggleDaysRow(tr,ev){
+  const next=tr.nextElementSibling;
+  if(expanded.has(ev.id)){expanded.delete(ev.id);if(next&&next.classList.contains('days-row'))next.remove()}
+  else{expanded.add(ev.id);tr.after(daysRowEl(ev))}
+  fillRow(tr,ev);
+}
+function refreshDaysRow(tr,ev){
+  const next=tr.nextElementSibling;
+  if(next&&next.classList.contains('days-row'))next.replaceWith(daysRowEl(ev));
 }
 function renderList(){
   const tb=$('#tb'), list=visible();
   tb.textContent='';
   const frag=document.createDocumentFragment();
-  list.forEach(ev=>frag.appendChild(rowEl(ev)));
+  list.forEach(ev=>{frag.appendChild(rowEl(ev));if(expanded.has(ev.id))frag.appendChild(daysRowEl(ev))});
   tb.appendChild(frag);
   $('#count').textContent=list.length===events.length?list.length:`${list.length} / ${events.length}`;
   const em=$('#empty');
@@ -637,7 +656,7 @@ function renderCalendar(){
     blocks.push(col);
   }
 
-  const hol=holidays(YEAR), today=todayIso(), tb=$('#cb'), frag=document.createDocumentFragment();
+  const hol=holidays(YEAR), today=todayIso(), vac=vacSet(), tb=$('#cb'), frag=document.createDocumentFragment();
   for(let day=1;day<=31;day++){
     const tr=document.createElement('tr');
     for(let m=0;m<12;m++){
@@ -650,6 +669,7 @@ function renderCalendar(){
       if(dw===0||dw===6)lb.classList.add('weekend');
       if(hol.has(ds)){lb.classList.add('holiday');tips.push('🇨🇿 '+hol.get(ds))}
       if(ds===today)lb.classList.add('today');
+      if(vac.has(ds)){lb.classList.add('vacday');tips.push('🏖️ den dovolené')}
       if(evs.length){lb.classList.add('has');lb.style.background=bgOf(evs);evs.forEach(e=>tips.push(tip(e)))}
       if(tips.length)lb.title=tips.join('\n');
       tr.appendChild(lb);
@@ -694,6 +714,7 @@ function renderLegend(){
     lg.appendChild(c);
   });
   const h=document.createElement('span');h.className='chip holi';h.textContent='podtržené = státní svátek';lg.appendChild(h);
+  const v=document.createElement('span');v.className='chip vacleg';v.textContent='● = den dovolené';lg.appendChild(v);
 }
 function renderYearSelect(){
   const sel=$('#yearSelect'), now=new Date().getFullYear();
@@ -716,35 +737,21 @@ function renderPrintList(){
     const tr=document.createElement('tr');tr.style.background=color(ev.type);
     const ws=wk(parse(ev.start)),we=wk(parse(ev.end));
     [ev.start===ev.end?fmtCz(ev.start)+' '+ev.start.slice(0,4):`${fmtCz(ev.start)} – ${fmtCz(ev.end)} ${ev.end.slice(0,4)}`,
-     ws===we?ws:`${ws}–${we}`, days(ev), vacCounts(ev.type)?vacDays(ev):'–', ev.title||'(bez názvu)', ev.type, ev.desc]
+     ws===we?ws:`${ws}–${we}`, days(ev), vacDays(ev), ev.title||'(bez názvu)', ev.type, ev.desc]
      .forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===4)td.style.fontWeight='700';tr.appendChild(td)});
     tb.appendChild(tr);
   });
   if(!list.length){const tr=document.createElement('tr');tr.innerHTML='<td colspan="7">Žádné akce.</td>';tb.appendChild(tr)}
   box.appendChild(tbl);
-  const v=vacSummary(), pv=document.createElement('p');pv.className='pl-vac';
-  pv.textContent=`Potřebná dovolená ${YEAR}: ${v.total} pracovních dní`+(vacCfg.allow!=null?` · nárok ${vacCfg.allow} · zbývá ${vacCfg.allow-v.total}`:'')+
-    (vacCfg.types?` (počítané typy: ${vacCfg.types.join(', ')})`:'');
+  const pv=document.createElement('p');pv.className='pl-vac';
+  pv.textContent=`Potřebná dovolená ${YEAR}: ${vacSet().size} pracovních dní`;
   box.appendChild(pv);
 }
-const MON_SHORT=['Led','Úno','Bře','Dub','Kvě','Čvn','Čvc','Srp','Zář','Říj','Lis','Pro'];
 function renderVacation(){
-  const v=vacSummary();
-  $('#vacYear').textContent=YEAR;document.querySelectorAll('.yr2').forEach(e=>e.textContent=YEAR);
-  $('#vacNeed').textContent=v.total;
-  const al=$('#vacAllow');if(document.activeElement!==al)al.value=vacCfg.allow??'';
-  const left=vacCfg.allow!=null?vacCfg.allow-v.total:null;
-  $('#vacLeft').textContent=left==null?'–':String(left).replace('.',',');
-  $('#vacLeftBox').className='stat'+(left==null?'':left<0?' bad':' good');
-  const max=Math.max(1,...v.months), vm=$('#vacMonths');vm.textContent='';
-  v.months.forEach((n,i)=>{
-    const d=document.createElement('div');d.className='vm';d.title=`${MONTHS[i]}: ${n} dní`;
-    const bar=document.createElement('div');bar.className='bar';bar.style.height=(n?8+40*n/max:2)+'px';if(!n)bar.style.opacity=.25;
-    const b=document.createElement('b');b.textContent=n||'';
-    d.append(b,bar,document.createTextNode(MON_SHORT[i]));vm.appendChild(d);
-  });
+  const n=vacSet().size;
+  $('#vacYear').textContent=YEAR;$('#vacNeed').textContent=n;
+  $('#vacUnit').textContent=n===1?'pracovní den':n>=2&&n<=4?'pracovní dny':'pracovních dní';
 }
-function saveVac(){try{localStorage.setItem(KEY_VAC,JSON.stringify(vacCfg))}catch(e){}}
 function renderAll(){renderYearSelect();renderList();renderCalendar();renderLegend();renderVacation()}
 let calT;
 function calendarSoon(){clearTimeout(calT);calT=setTimeout(()=>{renderCalendar();renderLegend();renderVacation()},250)}
@@ -763,6 +770,11 @@ $('#tb').addEventListener('input',e=>{          /* psaní názvu / popisu – be
 });
 $('#tb').addEventListener('change',e=>{
   const el=e.target, ev=findEv(el), tr=el.closest('tr');if(!ev)return;
+  if(el.matches('input[data-d]')){
+    const off=new Set(ev.off||[]);el.checked?off.delete(el.dataset.d):off.add(el.dataset.d);ev.off=[...off].sort();
+    const main=tr.previousElementSibling;if(main)fillRow(main,ev);
+    touch(ev,600);calendarSoon();return;
+  }
   if(el.classList.contains('f-type')){ev.type=el.value}
   else if(el.classList.contains('f-start')||el.classList.contains('f-end')){
     if(!parse(el.value)){fillRow(tr,ev);toast('Neplatné datum');return}
@@ -773,9 +785,10 @@ $('#tb').addEventListener('change',e=>{
       ev.end=el.value;
       if(ev.end<ev.start){ev.end=ev.start;toast('Konec nemůže být před začátkem – upraveno.')}
     }
+    ev.off=(ev.off||[]).filter(d=>d>=ev.start&&d<=ev.end);
     resortPending=true;
   }else return;
-  fillRow(tr,ev);touch(ev,300);calendarSoon();
+  fillRow(tr,ev);refreshDaysRow(tr,ev);touch(ev,300);calendarSoon();
 });
 $('#tb').addEventListener('focusout',e=>{        /* přeřazení až po opuštění řádku, aby se neztratil kurzor */
   if(!resortPending)return;
@@ -794,6 +807,7 @@ $('#tb').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('in
 $('#tb').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   const ev=findEv(b);if(!ev)return;
+  if(b.classList.contains('vac-btn')){toggleDaysRow(b.closest('tr'),ev);return}
   if(b.classList.contains('f-ics'))download(`${ev.start}_${safeName(ev.title||ev.type)}.ics`,buildIcs([ev]),'text/calendar');
   if(b.classList.contains('f-dup')){const c={...strip(ev),id:newId(),title:ev.title+' (kopie)'};events.push(c);touch(c,0);commit();flash(c.id,true)}
   if(b.classList.contains('f-del'))removeEvents([ev.id],`Akce „${ev.title||'bez názvu'}“ smazána.`);
@@ -1063,22 +1077,6 @@ document.addEventListener('visibilitychange',()=>{if(cloud&&!document.hidden&&!t
 window.addEventListener('beforeunload',e=>{
   if(!cloud&&saveT){clearTimeout(saveT);saveLocal()}
   if(cloud&&(timers.size||inflight)){flush();e.preventDefault();e.returnValue=''}
-});
-
-/* ================= Dovolená – ovládání ================= */
-try{const v=JSON.parse(localStorage.getItem(KEY_VAC)||'null');if(v)vacCfg={types:Array.isArray(v.types)?v.types:null,allow:typeof v.allow==='number'?v.allow:null}}catch(e){}
-TYPES.forEach(t=>{
-  const l=document.createElement('label');l.style.setProperty('--c',t.color);
-  const c=document.createElement('input');c.type='checkbox';c.value=t.label;c.checked=vacCounts(t.label);
-  l.append(c,document.createTextNode(t.label));$('#vacTypes').appendChild(l);
-});
-$('#vacTypes').addEventListener('change',()=>{
-  const sel=[...document.querySelectorAll('#vacTypes input:checked')].map(i=>i.value);
-  vacCfg.types=sel.length===TYPES.length?null:sel;saveVac();renderList();renderVacation();
-});
-$('#vacAllow').addEventListener('input',e=>{
-  const v=parseFloat(String(e.target.value).replace(',','.'));
-  vacCfg.allow=isFinite(v)&&v>=0?v:null;saveVac();renderVacation();
 });
 
 /* ================= Start ================= */
