@@ -135,6 +135,25 @@ fieldset label{display:flex;gap:8px;align-items:center;padding:4px 0;cursor:poin
 
 .print-only{display:none}
 
+/* ---------- Dovolená ---------- */
+.vac-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.stat{background:#f6f7f9;border-radius:10px;padding:10px 12px}
+.stat .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.stat .num{font-size:28px;font-weight:800;line-height:1.1}
+.stat.bad .num{color:var(--danger)}
+.stat.good .num{color:#15803d}
+.stat input{width:100%;max-width:5em;font-size:24px;font-weight:800;border:1px solid var(--line);border-radius:8px;padding:2px 6px;background:#fff}
+.vac-types{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px;font-size:13px;color:var(--muted)}
+.vac-types label{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;background:var(--c);border:1px solid rgba(0,0,0,.08);color:var(--ink);cursor:pointer}
+.vac-types label:has(input:not(:checked)){opacity:.45;text-decoration:line-through}
+.vac-months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end}
+.vm{text-align:center;font-size:11px;color:var(--muted)}
+.vm .bar{background:var(--accent);border-radius:4px 4px 0 0;margin:0 auto 3px;width:70%;min-height:2px}
+.vm b{display:block;color:var(--ink);font-size:13px}
+.vac{text-align:center;font-weight:700;width:64px}
+.vac.none{color:var(--muted);font-weight:400}
+@media (max-width:760px){.vac-stats{gap:6px}.stat .num{font-size:22px}.vac-months b{font-size:11px}}
+
 /* ---------- Mobil: řádky jako karty ---------- */
 @media (max-width:760px){
   .topbar h1{font-size:17px}
@@ -192,6 +211,7 @@ body.f-A4{--ph:5.2mm;--pfs:6pt;--pts:15pt}
   .pl td{border-bottom:1px solid #bbb;padding:1.5mm 2mm;vertical-align:top}
   .pl tr{break-inside:avoid}
   .pl td:first-child{white-space:nowrap}
+  .pl-vac{margin:4mm 0 0;font-size:10pt}
 }
 </style>
 </head>
@@ -242,13 +262,25 @@ body.f-A4{--ph:5.2mm;--pfs:6pt;--pts:15pt}
     <div class="table-wrap">
       <table class="events">
         <thead><tr>
-          <th>Od</th><th class="week">Týd.</th><th>Do</th><th class="week">Týd.</th>
+          <th>Od</th><th class="week">Týd.</th><th>Do</th><th class="week">Týd.</th><th class="vac" title="Pracovní dny dovolené">Dovol.</th>
           <th>Název akce</th><th style="width:130px">Typ</th><th>Popis</th><th></th>
         </tr></thead>
         <tbody id="tb"></tbody>
       </table>
     </div>
     <p id="empty" class="empty-state" hidden></p>
+  </section>
+
+  <section class="card no-print" id="vacCard">
+    <div class="list-head"><h2>🏖️ Dovolená <span id="vacYear"></span></h2></div>
+    <div class="vac-stats">
+      <div class="stat" id="vacNeedBox"><div class="lbl">Potřeba</div><div class="num" id="vacNeed">0</div></div>
+      <div class="stat"><div class="lbl">Nárok</div><input type="number" id="vacAllow" min="0" max="99" step="0.5" inputmode="decimal" aria-label="Nárok na dovolenou (dny)"></div>
+      <div class="stat" id="vacLeftBox"><div class="lbl">Zbývá</div><div class="num" id="vacLeft">–</div></div>
+    </div>
+    <div class="vac-types" id="vacTypes"><span>Počítat:</span></div>
+    <div class="vac-months" id="vacMonths"></div>
+    <p class="hint">Počítají se pracovní dny (po–pá) bez státních svátků v roce <span class="yr2"></span>. Překrývající se akce se počítají jen jednou.</p>
   </section>
 
   <!-- Tisková verze seznamu (na obrazovce skrytá) -->
@@ -332,7 +364,7 @@ const TYPES=[
 const DEFAULT_TYPE='Voda';
 const DN=['Ne','Po','Út','St','Čt','Pá','So'];
 const MONTHS=['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'];
-const KEY='kalendarAkce', KEY_YEAR='kalendarRok', KEY_PRINT='kalendarTisk', KEY_CLOUD='kalendarCloud';
+const KEY='kalendarAkce', KEY_YEAR='kalendarRok', KEY_PRINT='kalendarTisk', KEY_CLOUD='kalendarCloud', KEY_VAC='kalendarDovolena';
 
 /* ================= Stav ================= */
 let events=[];
@@ -377,6 +409,23 @@ function easter(y){
   h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
   mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;
   return new Date(y,mo-1,da);
+}
+const holCache=new Map();
+function holidaysCached(y){if(!holCache.has(y))holCache.set(y,holidays(y));return holCache.get(y)}
+/* ---- Dovolená: pracovní dny (po–pá bez svátků) ---- */
+let vacCfg={types:null,allow:null};   /* types=null → všechny typy */
+const vacCounts=t=>!vacCfg.types||vacCfg.types.includes(t);
+const isWorkday=d=>{const w=d.getDay();return w!==0&&w!==6&&!holidaysCached(d.getFullYear()).has(iso(d))};
+function eachDay(ev,fn,from,to){
+  let d=parse(from&&ev.start<from?from:ev.start);const end=to&&ev.end>to?to:ev.end;
+  for(let n=0;iso(d)<=end&&n<800;d=addDays(d,1),n++)fn(d);
+}
+function vacDays(ev){let n=0;eachDay(ev,d=>{if(isWorkday(d))n++});return n}
+function vacSummary(y=YEAR){
+  const set=new Set(), months=Array(12).fill(0);
+  events.forEach(ev=>{if(vacCounts(ev.type)&&inYear(ev,y))eachDay(ev,d=>{if(isWorkday(d))set.add(iso(d))},`${y}-01-01`,`${y}-12-31`)});
+  set.forEach(ds=>months[+ds.slice(5,7)-1]++);
+  return{total:set.size,months};
 }
 function holidays(y){
   const H={'01-01':'Nový rok, Den obnovy samostatného českého státu','05-01':'Svátek práce','05-08':'Den vítězství',
@@ -510,6 +559,7 @@ const ROW_HTML=`<td data-l="Od"><input type="date" class="f-start" aria-label="Z
 <td class="week w-start"></td>
 <td data-l="Do"><input type="date" class="f-end" aria-label="Konec" required></td>
 <td class="week w-end"></td>
+<td data-l="Dovolená" class="vac"></td>
 <td data-l="Název akce" class="c-title"><input type="text" class="f-title" placeholder="Název akce" aria-label="Název akce"></td>
 <td data-l="Typ"><select class="f-type" aria-label="Typ">${TYPES.map(t=>`<option>${t.label}</option>`).join('')}</select></td>
 <td data-l="Popis" class="c-desc"><input type="text" class="f-desc" placeholder="Popis" aria-label="Popis"></td>
@@ -532,6 +582,9 @@ function fillRow(tr,ev){
   tr.querySelector('.f-desc').value=ev.desc;
   tr.querySelector('.w-start').textContent=wk(parse(ev.start));
   tr.querySelector('.w-end').textContent=wk(parse(ev.end));
+  const vc=tr.querySelector('.vac'), vd=vacDays(ev);
+  vc.textContent=vacCounts(ev.type)?vd:'–';vc.classList.toggle('none',!vacCounts(ev.type)||!vd);
+  vc.title=vacCounts(ev.type)?`${vd} pracovních dní`:`Typ „${ev.type}“ se do dovolené nepočítá`;
   tr.classList.toggle('ro',!!ev.ro);
   tr.querySelectorAll('input,select,.f-del').forEach(el=>el.disabled=!!ev.ro);
   tr.title=ev.ro?'Opakovaná nebo časovaná akce – upravte ji přímo v Google Kalendáři.':'';
@@ -657,22 +710,44 @@ function renderPrintList(){
   const h=document.createElement('h1');h.className='pl-title';h.textContent=`Přehled akcí ${$('#yearOnly').checked?YEAR:''}`.trim();
   box.appendChild(h);
   const tbl=document.createElement('table');tbl.className='pl';
-  tbl.innerHTML='<thead><tr><th>Termín</th><th>Týden</th><th>Dní</th><th>Název akce</th><th>Typ</th><th>Popis</th></tr></thead><tbody></tbody>';
+  tbl.innerHTML='<thead><tr><th>Termín</th><th>Týden</th><th>Dní</th><th>Dovol.</th><th>Název akce</th><th>Typ</th><th>Popis</th></tr></thead><tbody></tbody>';
   const tb=tbl.querySelector('tbody');
   list.forEach(ev=>{
     const tr=document.createElement('tr');tr.style.background=color(ev.type);
     const ws=wk(parse(ev.start)),we=wk(parse(ev.end));
     [ev.start===ev.end?fmtCz(ev.start)+' '+ev.start.slice(0,4):`${fmtCz(ev.start)} – ${fmtCz(ev.end)} ${ev.end.slice(0,4)}`,
-     ws===we?ws:`${ws}–${we}`, days(ev), ev.title||'(bez názvu)', ev.type, ev.desc]
-     .forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===3)td.style.fontWeight='700';tr.appendChild(td)});
+     ws===we?ws:`${ws}–${we}`, days(ev), vacCounts(ev.type)?vacDays(ev):'–', ev.title||'(bez názvu)', ev.type, ev.desc]
+     .forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===4)td.style.fontWeight='700';tr.appendChild(td)});
     tb.appendChild(tr);
   });
-  if(!list.length){const tr=document.createElement('tr');tr.innerHTML='<td colspan="6">Žádné akce.</td>';tb.appendChild(tr)}
+  if(!list.length){const tr=document.createElement('tr');tr.innerHTML='<td colspan="7">Žádné akce.</td>';tb.appendChild(tr)}
   box.appendChild(tbl);
+  const v=vacSummary(), pv=document.createElement('p');pv.className='pl-vac';
+  pv.textContent=`Potřebná dovolená ${YEAR}: ${v.total} pracovních dní`+(vacCfg.allow!=null?` · nárok ${vacCfg.allow} · zbývá ${vacCfg.allow-v.total}`:'')+
+    (vacCfg.types?` (počítané typy: ${vacCfg.types.join(', ')})`:'');
+  box.appendChild(pv);
 }
-function renderAll(){renderYearSelect();renderList();renderCalendar();renderLegend()}
+const MON_SHORT=['Led','Úno','Bře','Dub','Kvě','Čvn','Čvc','Srp','Zář','Říj','Lis','Pro'];
+function renderVacation(){
+  const v=vacSummary();
+  $('#vacYear').textContent=YEAR;document.querySelectorAll('.yr2').forEach(e=>e.textContent=YEAR);
+  $('#vacNeed').textContent=v.total;
+  const al=$('#vacAllow');if(document.activeElement!==al)al.value=vacCfg.allow??'';
+  const left=vacCfg.allow!=null?vacCfg.allow-v.total:null;
+  $('#vacLeft').textContent=left==null?'–':String(left).replace('.',',');
+  $('#vacLeftBox').className='stat'+(left==null?'':left<0?' bad':' good');
+  const max=Math.max(1,...v.months), vm=$('#vacMonths');vm.textContent='';
+  v.months.forEach((n,i)=>{
+    const d=document.createElement('div');d.className='vm';d.title=`${MONTHS[i]}: ${n} dní`;
+    const bar=document.createElement('div');bar.className='bar';bar.style.height=(n?8+40*n/max:2)+'px';if(!n)bar.style.opacity=.25;
+    const b=document.createElement('b');b.textContent=n||'';
+    d.append(b,bar,document.createTextNode(MON_SHORT[i]));vm.appendChild(d);
+  });
+}
+function saveVac(){try{localStorage.setItem(KEY_VAC,JSON.stringify(vacCfg))}catch(e){}}
+function renderAll(){renderYearSelect();renderList();renderCalendar();renderLegend();renderVacation()}
 let calT;
-function calendarSoon(){clearTimeout(calT);calT=setTimeout(()=>{renderCalendar();renderLegend()},250)}
+function calendarSoon(){clearTimeout(calT);calT=setTimeout(()=>{renderCalendar();renderLegend();renderVacation()},250)}
 
 /* ================= Úpravy v seznamu ================= */
 const findEv=el=>{const tr=el.closest('tr');return tr?events.find(e=>e.id===tr.dataset.id):null};
@@ -988,6 +1063,22 @@ document.addEventListener('visibilitychange',()=>{if(cloud&&!document.hidden&&!t
 window.addEventListener('beforeunload',e=>{
   if(!cloud&&saveT){clearTimeout(saveT);saveLocal()}
   if(cloud&&(timers.size||inflight)){flush();e.preventDefault();e.returnValue=''}
+});
+
+/* ================= Dovolená – ovládání ================= */
+try{const v=JSON.parse(localStorage.getItem(KEY_VAC)||'null');if(v)vacCfg={types:Array.isArray(v.types)?v.types:null,allow:typeof v.allow==='number'?v.allow:null}}catch(e){}
+TYPES.forEach(t=>{
+  const l=document.createElement('label');l.style.setProperty('--c',t.color);
+  const c=document.createElement('input');c.type='checkbox';c.value=t.label;c.checked=vacCounts(t.label);
+  l.append(c,document.createTextNode(t.label));$('#vacTypes').appendChild(l);
+});
+$('#vacTypes').addEventListener('change',()=>{
+  const sel=[...document.querySelectorAll('#vacTypes input:checked')].map(i=>i.value);
+  vacCfg.types=sel.length===TYPES.length?null:sel;saveVac();renderList();renderVacation();
+});
+$('#vacAllow').addEventListener('input',e=>{
+  const v=parseFloat(String(e.target.value).replace(',','.'));
+  vacCfg.allow=isFinite(v)&&v>=0?v:null;saveVac();renderVacation();
 });
 
 /* ================= Start ================= */
